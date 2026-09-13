@@ -1,0 +1,54 @@
+import express from 'express';
+import cors from 'cors';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { config } from './config/index.js';
+import webhookRoutes from './routes/webhook.routes.js';
+import rulesRoutes from './routes/rules.routes.js';
+import logsRoutes from './routes/logs.routes.js';
+import simulateRoutes from './routes/simulate.routes.js';
+import healthRoutes from './routes/health.routes.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+
+// Middlewares
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Servir frontend / dashboard estático
+const publicPath = path.join(__dirname, '../public');
+app.use(express.static(publicPath));
+
+// API Routes
+app.use('/api/webhook', webhookRoutes);
+app.use('/api/rules', rulesRoutes);
+app.use('/api/logs', logsRoutes);
+app.use('/api/simulate', simulateRoutes);
+app.use('/api/health', healthRoutes);
+
+// Fallback para SPA
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(publicPath, 'index.html'));
+});
+
+// Start Server
+app.listen(config.port, () => {
+  console.log(`
+  ╔═══════════════════════════════════════════════════════════════════════╗
+  ║                 MANYCHAT CLONE (COMMENT-TO-DM)                        ║
+  ║                   Instagram & Facebook Automation                     ║
+  ╠═══════════════════════════════════════════════════════════════════════╣
+  ║  🚀 Dashboard:       http://localhost:${config.port}                           ║
+  ║  📡 Webhook URL:     http://localhost:${config.port}/api/webhook               ║
+  ║  🟢 Supabase:        ${config.supabase.url}                    ║
+  ║  🟢 n8n:             ${config.n8n.url}                         ║
+  ║  📋 Verify Token:    ${config.meta.verifyToken}           ║
+  ╚═══════════════════════════════════════════════════════════════════════╝
+  `);
+});
+
+export default app;

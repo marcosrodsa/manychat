@@ -1,0 +1,92 @@
+import { Router, Request, Response } from 'express';
+import { DatabaseService } from '../services/supabase.js';
+
+const router = Router();
+
+// GET /api/rules
+router.get('/', async (_req: Request, res: Response) => {
+  try {
+    const rules = await DatabaseService.getRules();
+    res.json(rules);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/rules
+router.post('/', async (req: Request, res: Response) => {
+  try {
+    const {
+      name,
+      platform = 'instagram',
+      post_id = null,
+      keywords = [],
+      match_type = 'contains',
+      dm_message,
+      public_reply_enabled = true,
+      public_replies = [],
+      is_active = true,
+      delay_seconds = 3,
+    } = req.body;
+
+    if (!name || !dm_message) {
+      return res.status(400).json({ error: 'Os campos "name" e "dm_message" são obrigatórios.' });
+    }
+
+    const newRule = await DatabaseService.createRule({
+      name,
+      platform,
+      post_id: post_id ? post_id.trim() : null,
+      keywords: Array.isArray(keywords)
+        ? keywords
+        : (keywords as string).split(',').map(k => k.trim()).filter(Boolean),
+      match_type,
+      dm_message,
+      public_reply_enabled,
+      public_replies: Array.isArray(public_replies) ? public_replies : [],
+      is_active,
+      delay_seconds: Number(delay_seconds) || 0,
+    });
+
+    res.status(201).json(newRule);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/rules/:id
+router.put('/:id', async (req: Request, res: Response) => {
+  try {
+    const id = req.params.id;
+    const updates = req.body;
+
+    if (updates.keywords && typeof updates.keywords === 'string') {
+      updates.keywords = updates.keywords.split(',').map((k: string) => k.trim()).filter(Boolean);
+    }
+
+    const updated = await DatabaseService.updateRule(id, updates);
+    if (!updated) {
+      return res.status(404).json({ error: 'Regra não encontrada.' });
+    }
+
+    res.json(updated);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/rules/:id
+router.delete('/:id', async (req: Request, res: Response) => {
+  try {
+    const id = req.params.id;
+    const success = await DatabaseService.deleteRule(id);
+    if (!success) {
+      return res.status(404).json({ error: 'Regra não encontrada para exclusão.' });
+    }
+    res.json({ success: true, message: 'Regra removida com sucesso.' });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+export default router;

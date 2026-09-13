@@ -1,0 +1,41 @@
+# OpenHands Development Instructions
+
+## Project Overview
+This repository is a self-hosted, scalable alternative to ManyChat focused on **Instagram and Facebook Comment-to-DM** automations:
+- When a user comments on an Instagram Post/Reel or Facebook Post with a trigger keyword (e.g., "QUERO", "LINK"), the system automatically sends a private message (DM) via the official Meta Graph API (Private Replies endpoint) and optionally replies publicly to the comment.
+- **Backend & Database**: Self-hosted Supabase at `https://supabase.ulbrads.site/` (PostgreSQL, Supabase JS SDK, Auth, Database Tables).
+- **Workflow & Webhook Orchestrator**: Self-hosted n8n at `https://n8n.ulbrads.site/` (Triggers, webhooks, integrations).
+- **Agile Architecture**: Governed by the BMAD method (`docs/bmad/`).
+
+---
+
+## Tech Stack & Architecture
+- **Language/Runtime**: Node.js 20+ / TypeScript
+- **Framework**: Express / Vite + React Dashboard
+- **Database**: Supabase PostgreSQL (`https://supabase.ulbrads.site/`)
+- **Workflow Engine**: n8n (`https://n8n.ulbrads.site/`)
+- **Meta Integration**: Meta Graph API v20.0 (Instagram Graph API & Messenger API)
+
+---
+
+## Development Guidelines for OpenHands
+
+1. **Environment Variables**:
+   - Always read configuration from process.env via `src/config/index.ts`.
+   - Never commit sensitive secrets to git. `.env` is ignored by `.gitignore`.
+   - Use `.env.example` as the canonical reference for environment variables.
+
+2. **Database Queries**:
+   - Use the Supabase client (`src/services/supabase.ts`) to query and persist tables:
+     - `campaigns` / `rules`: Automation triggers, keywords, response templates.
+     - `execution_logs`: History of comments received, DMs sent, and status.
+     - `meta_accounts`: Connected Instagram & Facebook pages.
+
+3. **Code Style & Principles**:
+   - Maintain strict TypeScript types for all Meta Webhook payloads and API responses.
+   - Keep business logic inside `src/services/` and routing inside `src/routes/`.
+   - Handle Meta API rate limits and add anti-spam delay jitter (2-5 seconds).
+
+4. **Testing**:
+   - Run unit tests with `npm test`.
+   - Validate TypeScript compilation with `npm run build` or `npm run typecheck`.

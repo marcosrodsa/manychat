@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "skills": {
+    "bmad": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "sourceType": "github",
+      "skillPath": "skills/bmad/SKILL.md",
+      "computedHash": "9fc0be293980531bb4b20121a34e6d181231f1394345e1f0e068444d918bf4c3"
+    },
+    "bmad-architecture": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "sourceType": "github",
+      "skillPath": "skills/bmad-architecture/SKILL.md",
+      "computedHash": "b6b6c1a0f89f7d29ed7fc2484f19e466d0a0ec4c5a38a3df807152140639789f"
+    },
+    "bmad-build": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "sourceType": "github",
+      "skillPath": "skills/bmad-build/SKILL.md",
+      "computedHash": "3d8b36c248e5f845d6b86d2993d0b7c160e614548a119d891c9025711a15fd87"
+    },
+    "bmad-code-review": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "sourceType": "github",
+      "skillPath": "skills/bmad-code-review/SKILL.md",
+      "computedHash": "ddfdaab0fc3b8bf19e97cf79de4f01aa70e584b0df9013fe02d0a5304645f8f5"
+    },
+    "bmad-create-epics-and-stories": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "sourceType": "github",
+      "skillPath": "skills/bmad-create-epics-and-stories/SKILL.md",
+      "computedHash": "92d73618d865cf15951f0a36e7408108ad64cd8d94373c0114812f882c5d99ba"
+    },
+    "bmad-prd": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "sourceType": "github",
+      "skillPath": "skills/bmad-prd/SKILL.md",
+      "computedHash": "7495c90a1e88b9f72b9cfa8ffd92bf8f7525dcac13ae2aab5735db38d5247602"
+    },
+    "bmad-product-brief": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "sourceType": "github",
+      "skillPath": "skills/bmad-product-brief/SKILL.md",
+      "computedHash": "852a65bd693823da7b7e09289a26e31d20c6bcb3af252c25db53449793d5852f"
+    },
+    "bmad-project-context": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "sourceType": "github",
+      "skillPath": "skills/bmad-project-context/SKILL.md",
+      "computedHash": "b7393da3b8579647a413e10d164c4dbeb89b47fb96271eedd8fa3334777b5b0e"
+    },
+    "bmad-qa-generate-e2e-tests": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "sourceType": "github",
+      "skillPath": "skills/bmad-qa-generate-e2e-tests/SKILL.md",
+      "computedHash": "6965bffdc7cba2d4d1784b6d3f6b238561d25520bee66b082cc923e9f7d67c27"
+    },
+    "bmad-sprint-planning": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "sourceType": "github",
+      "skillPath": "skills/bmad-sprint-planning/SKILL.md",
+      "computedHash": "ade34380eb17fb108f8b59cda80e440c7b761a8f680fbf5ad10edf3b2f4feae6"
+    },
+    "bmad-walkthrough": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "sourceType": "github",
+      "skillPath": "skills/bmad-walkthrough/SKILL.md",
+      "computedHash": "94358d0e5915af6a8a8d186aaa2daa9d59a478ce13c0a44dedfa28356fd617f7"
+    }
+  }
+}

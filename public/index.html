@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ManyChat Pro — Automação de Instagram e Facebook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #0a0d14;
+      --bg-surface: #111622;
+      --bg-card: rgba(22, 29, 44, 0.7);
+      --bg-card-hover: rgba(30, 40, 60, 0.85);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-focus: rgba(99, 102, 241, 0.5);
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --primary-glow: rgba(99, 102, 241, 0.25);
+      --accent-insta: #e1306c;
+      --accent-fb: #1877f2;
+      --accent-success: #10b981;
+      --accent-warning: #f59e0b;
+      --accent-cyan: #06b6d4;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --font-display: 'Outfit', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.12) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(225, 48, 108, 0.08) 0px, transparent 50%),
+        radial-gradient(at 50% 50%, rgba(6, 182, 212, 0.05) 0px, transparent 50%);
+      background-attachment: fixed;
+      color: var(--text-main);
+      font-family: var(--font-body);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* HEADER */
+    header {
+      background: rgba(17, 22, 34, 0.8);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-subtle);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      padding: 1rem 2rem;
+    }
+
+    .header-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .logo-area {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .logo-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35);
+    }
+
+    .logo-title {
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .badge-oss {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.2);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.4);
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-warning);
+    }
+    .dot.green { background: var(--accent-success); box-shadow: 0 0 8px rgba(16, 185, 129, 0.6); }
+    .dot.yellow { background: var(--accent-warning); box-shadow: 0 0 8px rgba(245, 158, 11, 0.5); }
+    .dot.red { background: #ef4444; }
+
+    /* NAVIGATION */
+    .nav-tabs {
+      max-width: 1400px;
+      width: 100%;
+      margin: 1.5rem auto 0;
+      padding: 0 2rem;
+      display: flex;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 0.75rem 1.25rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      color: #818cf8;
+      border-bottom-color: #6366f1;
+    }
+
+    /* MAIN CONTENT */
+    main {
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 2rem;
+      flex: 1;
+    }
+
+    .tab-content {
+      display: none;
+    }
+    .tab-content.active {
+      display: block;
+      animation: fadeIn 0.3s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* CARDS & GRIDS */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    @media (max-width: 960px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 1.75rem;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+      position: relative;
+    }
+
+    .card-title {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* BUTTONS */
+    .btn {
+      font-family: var(--font-body);
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 0.65rem 1.25rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      border: none;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary) 0%, #4f46e5 100%);
+      color: #fff;
+      box-shadow: 0 4px 14px var(--primary-glow);
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.3);
+    }
+
+    /* FORMS */
+    .form-group {
+      margin-bottom: 1.25rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.4rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      background: rgba(10, 13, 20, 0.7);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      font-size: 0.92rem;
+      padding: 0.75rem 1rem;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 90px;
+    }
+
+    .helper-text {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      margin-top: 0.35rem;
+    }
+
+    /* RULES LIST */
+    .rule-item {
+      background: rgba(17, 22, 34, 0.6);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .rule-item:hover {
+      border-color: rgba(99, 102, 241, 0.3);
+      background: rgba(22, 29, 44, 0.85);
+    }
+
+    .rule-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .rule-badge-platform {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+    .platform-instagram {
+      background: rgba(225, 48, 108, 0.15);
+      color: #f472b6;
+      border: 1px solid rgba(225, 48, 108, 0.3);
+    }
+    .platform-facebook {
+      background: rgba(24, 119, 242, 0.15);
+      color: #60a5fa;
+      border: 1px solid rgba(24, 119, 242, 0.3);
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .tag {
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      color: #cbd5e1;
+    }
+
+    .dm-preview {
+      background: rgba(0, 0, 0, 0.25);
+      border-left: 3px solid var(--primary);
+      padding: 0.6rem 0.85rem;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+
+    /* SIMULATION RESULTS */
+    .sim-pipeline {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+
+    .sim-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 1rem;
+      background: rgba(17, 22, 34, 0.7);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .sim-step-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      flex-shrink: 0;
+    }
+
+    .sim-step-body h4 {
+      font-size: 0.9rem;
+      font-family: var(--font-display);
+      margin-bottom: 0.25rem;
+    }
+
+    .sim-step-body p {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* LOGS TABLE */
+    .logs-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    .logs-table th {
+      text-align: left;
+      padding: 0.75rem 1rem;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-subtle);
+      font-family: var(--font-display);
+      text-transform: uppercase;
+      font-size: 0.75rem;
+    }
+
+    .logs-table td {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      color: #cbd5e1;
+    }
+
+    .status-badge {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .badge-sent { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .badge-simulated { background: rgba(6, 182, 212, 0.2); color: #38bdf8; }
+    .badge-failed { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .badge-skipped { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
+
+    /* WEBHOOK QUICK BOX */
+    .webhook-box {
+      background: rgba(99, 102, 241, 0.08);
+      border: 1px solid rgba(99, 102, 241, 0.25);
+      border-radius: var(--radius-sm);
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .code-pill {
+      font-family: monospace;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+      color: #a5b4fc;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-container">
+      <div class="logo-area">
+        <div class="logo-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="logo-title">
+            ManyChat Pro
+            <span class="badge-oss">Self-Hosted</span>
+          </div>
+          <p style="font-size: 0.75rem; color: var(--text-dim);">Instagram & Facebook Comment-to-DM Engine</p>
+        </div>
+      </div>
+
+      <!-- STATUS DOS SERVIÇOS -->
+      <div class="status-group">
+        <div class="status-pill" id="status-supabase">
+          <span class="dot yellow"></span>
+          <span>Supabase: ulbrads.site</span>
+        </div>
+        <div class="status-pill" id="status-n8n">
+          <span class="dot green"></span>
+          <span>n8n: ulbrads.site</span>
+        </div>
+        <div class="status-pill" id="status-meta">
+          <span class="dot yellow"></span>
+          <span>Meta API: Sandbox/Simulador</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- NAVIGATION TABS -->
+  <div class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab('rules')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+      Regras de Automação
+    </button>
+    <button class="tab-btn" onclick="switchTab('simulator')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
+      Simulador de Comentários
+    </button>
+    <button class="tab-btn" onclick="switchTab('logs')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+      Histórico de Disparos
+    </button>
+    <button class="tab-btn" onclick="switchTab('meta-setup')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      Conectar com a Meta
+    </button>
+  </div>
+
+  <main>
+    <!-- TAB 1: REGRAS -->
+    <div id="tab-rules" class="tab-content active">
+      
+      <div class="webhook-box">
+        <div>
+          <strong style="color: #fff; font-size: 0.95rem;">Webhook da Meta Pronto:</strong>
+          <span style="font-size: 0.85rem; color: #a5b4fc; margin-left: 0.5rem;" id="webhook-display-url">http://localhost:3001/api/webhook</span>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <span style="font-size: 0.8rem; color: var(--text-dim);">Verify Token:</span>
+          <span class="code-pill">manychat_secret_token_12345</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- FORMULÁRIO DE NOVA REGRA -->
+        <div class="card">
+          <h2 class="card-title">Nova Regra de Comentário (Comment-to-DM)</h2>
+          <form id="rule-form" onsubmit="handleCreateRule(event)">
+            <div class="form-group">
+              <label>Nome da Regra</label>
+              <input type="text" id="rule-name" placeholder="Ex: Campanha Reels 'QUERO O LINK'" required>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+              <div class="form-group">
+                <label>Plataforma</label>
+                <select id="rule-platform">
+                  <option value="instagram">Instagram</option>
+                  <option value="facebook">Facebook Page</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>Correspondência</label>
+                <select id="rule-match-type">
+                  <option value="contains">Contém a palavra</option>
+                  <option value="exact">Palavra exata</option>
+                  <option value="any">Qualquer comentário</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Palavras-Chave (Separadas por vírgula)</label>
+              <input type="text" id="rule-keywords" placeholder="Ex: quero, link, aula, desconto">
+              <div class="helper-text">Não diferencia maiúsculas de minúsculas e ignora acentos.</div>
+            </div>
+
+            <div class="form-group">
+              <label>Post ID (Opcional - Deixe vazio para todos os posts)</label>
+              <input type="text" id="rule-post-id" placeholder="Ex: 179283928190">
+              <div class="helper-text">Se preenchido, a regra só responderá comentários nesta publicação específica.</div>
+            </div>
+
+            <div class="form-group">
+              <label>Mensagem Privada no Direct (DM)</label>
+              <textarea id="rule-dm-message" rows="4" placeholder="Olá @{username}! Aqui está seu link especial:&#10;https://seusite.com" required></textarea>
+              <div class="helper-text">Variáveis disponíveis: <code>{username}</code>, <code>{postId}</code></div>
+            </div>
+
+            <div class="form-group">
+              <label>Respostas Públicas no Comentário (Uma por linha - Rotação)</label>
+              <textarea id="rule-public-replies" rows="3" placeholder="Te enviei no direct! 🚀&#10;Dá uma olhada no seu direct 😉&#10;Prontinho, confere seu direct! ✨"></textarea>
+              <div class="helper-text">O sistema sorteia uma frase diferente a cada comentário para evitar bloqueio por spam da Meta.</div>
+            </div>
+
+            <div class="form-group" style="display: flex; gap: 1rem; align-items: center;">
+              <div style="flex: 1;">
+                <label>Delay Humanizado (Segundos)</label>
+                <input type="number" id="rule-delay" value="2" min="0" max="60">
+              </div>
+              <div style="flex: 1; margin-top: 1.2rem;">
+                <button type="submit" class="btn btn-primary" style="width: 100%;">
+                  Salvar Regra
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- LISTA DE REGRAS CADASTRADAS -->
+        <div class="card">
+          <div class="card-title">
+            <span>Regras Ativas</span>
+            <button class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.3rem 0.7rem;" onclick="loadRules()">Atualizar</button>
+          </div>
+          <div id="rules-list-container">
+            <p style="color: var(--text-dim); text-align: center; padding: 2rem;">Carregando regras...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: SIMULADOR -->
+    <div id="tab-simulator" class="tab-content">
+      <div class="grid-2">
+        <div class="card">
+          <h2 class="card-title">Simulador de Comentários em Tempo Real</h2>
+          <p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1.5rem;">
+            Teste o motor de regras instantaneamente sem precisar criar posts reais no Instagram ou aguardar comentários de seguidores.
+          </p>
+
+          <form id="sim-form" onsubmit="handleRunSimulation(event)">
+            <div class="form-group">
+              <label>Texto do Comentário do Seguidor</label>
+              <input type="text" id="sim-comment" value="Eu quero receber o link agora!" required>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+              <div class="form-group">
+                <label>Usuário que comentou</label>
+                <input type="text" id="sim-username" value="marcos_silva">
+              </div>
+              <div class="form-group">
+                <label>ID do Post / Reels</label>
+                <input type="text" id="sim-post-id" value="reels_viral_2026">
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;" id="sim-submit-btn">
+              ⚡ Simular Comentário
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Resultado da Execução</h2>
+          <div id="sim-result-placeholder" style="color: var(--text-dim); text-align: center; padding: 3rem 1rem;">
+            Preencha o formulário ao lado e clique em <strong>Simular Comentário</strong> para visualizar o pipeline de resposta.
+          </div>
+
+          <div id="sim-pipeline-result" class="sim-pipeline" style="display: none;">
+            <!-- Preenchido via JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: LOGS -->
+    <div id="tab-logs" class="tab-content">
+      <div class="card">
+        <div class="card-title">
+          <span>Histórico de Execuções e Disparos</span>
+          <button class="btn btn-secondary" onclick="loadLogs()">Atualizar Logs</button>
+        </div>
+        <div style="overflow-x: auto;">
+          <table class="logs-table">
+            <thead>
+              <tr>
+                <th>Data / Hora</th>
+                <th>Plataforma</th>
+                <th>Usuário</th>
+                <th>Comentário</th>
+                <th>Direct (DM)</th>
+                <th>Resposta Pública</th>
+              </tr>
+            </thead>
+            <tbody id="logs-table-body">
+              <tr>
+                <td colspan="6" style="text-align: center; padding: 2rem; color: var(--text-dim);">Carregando logs...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: SETUP META -->
+    <div id="tab-meta-setup" class="tab-content">
+      <div class="card" style="max-width: 900px; margin: 0 auto;">
+        <h2 class="card-title">Como Conectar com a API Oficial da Meta (Instagram & Facebook)</h2>
+        <div style="color: var(--text-muted); font-size: 0.92rem; line-height: 1.7; display: flex; flex-direction: column; gap: 1.25rem;">
+          <p>
+            Para que o sistema envie DMs e responda comentários em contas reais de produção, siga este passo a passo no <strong>Meta for Developers</strong>:
+          </p>
+
+          <div style="background: rgba(0, 0, 0, 0.3); padding: 1rem 1.25rem; border-radius: 8px; border-left: 3px solid var(--primary);">
+            <strong style="color: #fff;">1. Crie seu App na Meta:</strong><br>
+            Acesse <a href="https://developers.facebook.com" target="_blank" style="color: #818cf8;">developers.facebook.com</a>, crie um aplicativo do tipo <strong>Empresa / Negócios</strong>.
+          </div>
+
+          <div style="background: rgba(0, 0, 0, 0.3); padding: 1rem 1.25rem; border-radius: 8px; border-left: 3px solid var(--primary);">
+            <strong style="color: #fff;">2. Adicione os Produtos Instagram e Messenger:</strong><br>
+            No painel do app, adicione o produto <strong>Instagram Graph API</strong> e <strong>Messenger</strong>. Conecte sua Página do Facebook e sua conta comercial do Instagram.
+          </div>
+
+          <div style="background: rgba(0, 0, 0, 0.3); padding: 1rem 1.25rem; border-radius: 8px; border-left: 3px solid var(--primary);">
+            <strong style="color: #fff;">3. Configure o Webhook:</strong><br>
+            - <strong>URL de Retorno:</strong> Sua URL pública (ex: via ngrok <code>https://xxxx.ngrok-free.app/api/webhook</code> ou domínio do servidor).<br>
+            - <strong>Token de Verificação:</strong> <code>manychat_secret_token_12345</code> (definido no seu <code>.env</code>).<br>
+            - <strong>Campos inscritos no Instagram:</strong> <code>comments</code> e <code>messages</code>.
+          </div>
+
+          <div style="background: rgba(0, 0, 0, 0.3); padding: 1rem 1.25rem; border-radius: 8px; border-left: 3px solid var(--primary);">
+            <strong style="color: #fff;">4. Preencha no seu arquivo <code>.env</code>:</strong><br>
+            Insira o <code>META_PAGE_ACCESS_TOKEN</code> e o <code>META_INSTAGRAM_ACCOUNT_ID</code> para começar a disparar diretamente na conta oficial.
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Gerenciamento de Tabs
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+
+      const content = document.getElementById(`tab-${tabId}`);
+      if (content) content.classList.add('active');
+
+      const btn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick')?.includes(tabId));
+      if (btn) btn.classList.add('active');
+
+      if (tabId === 'rules') loadRules();
+      if (tabId === 'logs') loadLogs();
+    }
+
+    // Carregar status da saúde da aplicação
+    async function loadHealth() {
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+
+        // Supabase
+        const elSupa = document.getElementById('status-supabase');
+        if (data.services.supabase.connected) {
+          elSupa.innerHTML = `<span class="dot green"></span><span>Supabase: Conectado</span>`;
+        } else {
+          elSupa.innerHTML = `<span class="dot yellow"></span><span>Supabase: Local Cache</span>`;
+        }
+
+        // n8n
+        const elN8n = document.getElementById('status-n8n');
+        if (data.services.n8n.connected) {
+          elN8n.innerHTML = `<span class="dot green"></span><span>n8n: Conectado</span>`;
+        } else {
+          elN8n.innerHTML = `<span class="dot yellow"></span><span>n8n: ulbrads.site</span>`;
+        }
+
+        // Meta
+        const elMeta = document.getElementById('status-meta');
+        if (data.services.meta.valid) {
+          elMeta.innerHTML = `<span class="dot green"></span><span>Meta: Conectada (${data.services.meta.accountName || 'OK'})</span>`;
+        } else {
+          elMeta.innerHTML = `<span class="dot yellow"></span><span>Meta: Modo Simulação</span>`;
+        }
+
+        // Webhook URL
+        const elW = document.getElementById('webhook-display-url');
+        if (elW) elW.textContent = window.location.origin + '/api/webhook';
+
+      } catch (err) {
+        console.error('Erro ao verificar saúde:', err);
+      }
+    }
+
+    // Carregar Regras
+    async function loadRules() {
+      const container = document.getElementById('rules-list-container');
+      try {
+        const res = await fetch('/api/rules');
+        const rules = await res.json();
+
+        if (rules.length === 0) {
+          container.innerHTML = '<p style="color: var(--text-dim); text-align: center; padding: 2rem;">Nenhuma regra cadastrada ainda.</p>';
+          return;
+        }
+
+        container.innerHTML = rules.map(r => `
+          <div class="rule-item">
+            <div class="rule-header">
+              <strong style="color: #fff; font-size: 0.98rem;">${escapeHtml(r.name)}</strong>
+              <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <span class="rule-badge-platform platform-${r.platform}">${r.platform}</span>
+                <button class="btn btn-danger" style="padding: 3px 8px; font-size: 0.72rem;" onclick="deleteRule('${r.id}')">Excluir</button>
+              </div>
+            </div>
+
+            <div class="tag-list">
+              <span class="tag" style="color: #a5b4fc;">Modo: ${r.match_type}</span>
+              ${(r.keywords || []).map(k => `<span class="tag">🔑 ${escapeHtml(k)}</span>`).join('')}
+              ${r.post_id ? `<span class="tag" style="color: #fca5a5;">📌 Post: ${escapeHtml(r.post_id)}</span>` : '<span class="tag" style="color: #86efac;">🌐 Todos os Posts</span>'}
+            </div>
+
+            <div class="dm-preview">
+              <strong>Direct (DM):</strong><br>${escapeHtml(r.dm_message)}
+            </div>
+
+            ${r.public_reply_enabled && r.public_replies?.length ? `
+              <div style="font-size: 0.78rem; color: var(--text-dim);">
+                💬 <strong>${r.public_replies.length} variação(ões) de resposta no comentário</strong>
+              </div>
+            ` : ''}
+          </div>
+        `).join('');
+      } catch (err) {
+        container.innerHTML = `<p style="color: #ef4444; padding: 1rem;">Erro ao carregar regras: ${err.message}</p>`;
+      }
+    }
+
+    // Criar Regra
+    async function handleCreateRule(e) {
+      e.preventDefault();
+      const payload = {
+        name: document.getElementById('rule-name').value,
+        platform: document.getElementById('rule-platform').value,
+        match_type: document.getElementById('rule-match-type').value,
+        keywords: document.getElementById('rule-keywords').value.split(',').map(k => k.trim()).filter(Boolean),
+        post_id: document.getElementById('rule-post-id').value.trim() || null,
+        dm_message: document.getElementById('rule-dm-message').value,
+        public_reply_enabled: true,
+        public_replies: document.getElementById('rule-public-replies').value.split('\n').map(l => l.trim()).filter(Boolean),
+        delay_seconds: parseInt(document.getElementById('rule-delay').value, 10) || 0
+      };
+
+      try {
+        const res = await fetch('/api/rules', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+          alert('Regra criada com sucesso!');
+          document.getElementById('rule-form').reset();
+          loadRules();
+        } else {
+          const data = await res.json();
+          alert('Erro ao criar regra: ' + data.error);
+        }
+      } catch (err) {
+        alert('Erro de conexão ao criar regra: ' + err.message);
+      }
+    }
+
+    // Excluir Regra
+    async function deleteRule(id) {
+      if (!confirm('Deseja realmente remover esta regra?')) return;
+      try {
+        await fetch(`/api/rules/${id}`, { method: 'DELETE' });
+        loadRules();
+      } catch (err) {
+        alert('Erro ao remover regra: ' + err.message);
+      }
+    }
+
+    // Executar Simulação
+    async function handleRunSimulation(e) {
+      e.preventDefault();
+      const btn = document.getElementById('sim-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Processando...';
+
+      const payload = {
+        commentText: document.getElementById('sim-comment').value,
+        username: document.getElementById('sim-username').value,
+        postId: document.getElementById('sim-post-id').value,
+      };
+
+      try {
+        const res = await fetch('/api/simulate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        const sim = data.simulation;
+
+        document.getElementById('sim-result-placeholder').style.display = 'none';
+        const pipeline = document.getElementById('sim-pipeline-result');
+        pipeline.style.display = 'flex';
+
+        pipeline.innerHTML = `
+          <div class="sim-step">
+            <div class="sim-step-icon">1</div>
+            <div class="sim-step-body">
+              <h4>Comentário Recebido</h4>
+              <p>@${escapeHtml(payload.username)} comentou: <em>"${escapeHtml(payload.commentText)}"</em> no post <code>${escapeHtml(payload.postId)}</code></p>
+            </div>
+          </div>
+
+          <div class="sim-step">
+            <div class="sim-step-icon" style="${sim.matchedRule ? '' : 'background: rgba(239, 68, 68, 0.2); color: #ef4444;'}">2</div>
+            <div class="sim-step-body">
+              <h4>${sim.matchedRule ? 'Regra Acionada com Sucesso!' : 'Nenhuma Regra Acionada'}</h4>
+              <p>${sim.matchedRule ? `Regra: <strong>${escapeHtml(sim.matchedRule.name)}</strong> (Filtro: ${sim.matchedRule.match_type})` : 'O comentário não continha nenhuma palavra-chave ativa.'}</p>
+            </div>
+          </div>
+
+          ${sim.preparedDm ? `
+            <div class="sim-step">
+              <div class="sim-step-icon">3</div>
+              <div class="sim-step-body">
+                <h4>Direct (Private Reply) Enviado</h4>
+                <div class="dm-preview" style="margin-top: 0.35rem;">${escapeHtml(sim.preparedDm)}</div>
+              </div>
+            </div>
+          ` : ''}
+
+          ${sim.preparedPublicReply ? `
+            <div class="sim-step">
+              <div class="sim-step-icon">4</div>
+              <div class="sim-step-body">
+                <h4>Resposta Pública no Comentário</h4>
+                <p style="color: #38bdf8;">"${escapeHtml(sim.preparedPublicReply)}"</p>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="sim-step">
+            <div class="sim-step-icon">5</div>
+            <div class="sim-step-body">
+              <h4>Supabase & n8n</h4>
+              <p>Disparo registrado no Supabase PostgreSQL e evento enviado ao webhook do n8n (<code>${sim.n8nDispatched ? 'OK' : 'Falhou'}</code>).</p>
+            </div>
+          </div>
+        `;
+
+        loadLogs();
+      } catch (err) {
+        alert('Erro ao rodar simulação: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⚡ Simular Comentário';
+      }
+    }
+
+    // Carregar Logs
+    async function loadLogs() {
+      const tbody = document.getElementById('logs-table-body');
+      try {
+        const res = await fetch('/api/logs?limit=30');
+        const logs = await res.json();
+
+        if (logs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: var(--text-dim);">Nenhum log registrado ainda.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = logs.map(l => `
+          <tr>
+            <td style="font-size: 0.78rem; color: var(--text-dim);">${new Date(l.created_at).toLocaleTimeString('pt-BR')}</td>
+            <td><span class="rule-badge-platform platform-${l.platform}">${l.platform}</span></td>
+            <td><strong>@${escapeHtml(l.username || 'usuario')}</strong></td>
+            <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(l.comment_text)}</td>
+            <td><span class="status-badge badge-${l.dm_status}">${l.dm_status}</span></td>
+            <td><span class="status-badge badge-${l.public_reply_status || 'disabled'}">${l.public_reply_status || 'desativado'}</span></td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" style="color: #ef4444;">Erro ao carregar logs: ${err.message}</td></tr>`;
+      }
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    // Inicialização
+    loadHealth();
+    loadRules();
+  </script>
+</body>
+</html>
