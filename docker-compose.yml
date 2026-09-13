@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  manychat:
+    build: .
+    container_name: manychat-app
+    restart: always
+    env_file:
+      - .env
+    networks:
+      - traefik-proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.manychat.entrypoints=websecure"
+      - "traefik.http.routers.manychat.rule=Host(`manychat.ulbrads.site`)"
+      - "traefik.http.routers.manychat.tls.certresolver=letsencrypt"
+      - "traefik.http.services.manychat.loadbalancer.server.port=3001"
+
+networks:
+  traefik-proxy:
+    external: true
