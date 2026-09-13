@@ -11,6 +11,13 @@ services:
       - traefik-proxy
     labels:
       - "traefik.enable=true"
+      # Redirecionamento HTTP -> HTTPS
+      - "traefik.http.routers.manychat-http.entrypoints=web"
+      - "traefik.http.routers.manychat-http.rule=Host(`manychat.ulbrads.site`)"
+      - "traefik.http.routers.manychat-http.middlewares=manychat-redirect-https"
+      - "traefik.http.middlewares.manychat-redirect-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.manychat-redirect-https.redirectscheme.permanent=true"
+      # HTTPS com SSL Let's Encrypt
       - "traefik.http.routers.manychat.entrypoints=websecure"
       - "traefik.http.routers.manychat.rule=Host(`manychat.ulbrads.site`)"
       - "traefik.http.routers.manychat.tls.certresolver=letsencrypt"
