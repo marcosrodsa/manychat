@@ -13,6 +13,8 @@ router.post('/', async (req: Request, res: Response) => {
       commentText,
       username = 'lead_interessado',
       userId = 'user_demo_456',
+      accountId = null,
+      account_id = null,
     } = req.body;
 
     if (!commentText) {
@@ -27,6 +29,7 @@ router.post('/', async (req: Request, res: Response) => {
       username,
       commentText,
       timestamp: Date.now(),
+      accountId: accountId || account_id || null,
     };
 
     // Processa com a flag isSimulation = true

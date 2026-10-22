@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { config } from '../config/index.js';
-import { CampaignRule, ExecutionLog } from '../types/index.js';
+import { Account, CampaignRule, ExecutionLog } from '../types/index.js';
 
 let supabaseClient: SupabaseClient | null = null;
 
@@ -14,13 +14,21 @@ if (config.supabase.url && (config.supabase.serviceRoleKey || config.supabase.an
   });
 }
 
-// In-Memory fallback storage for rules and logs
+// --------------------------------------------------------------------------
+// In-Memory fallback: Contas
+// --------------------------------------------------------------------------
+let inMemoryAccounts: Account[] = [];
+
+// --------------------------------------------------------------------------
+// In-Memory fallback: Regras
+// --------------------------------------------------------------------------
 let inMemoryRules: CampaignRule[] = [
   {
     id: 'rule-demo-1',
+    account_id: null, // regra global
     name: 'Gatilho Padrão: Palavra "QUERO"',
     platform: 'instagram',
-    post_id: null, // Todos os posts
+    post_id: null,
     keywords: ['quero', 'link', 'aula', 'info'],
     match_type: 'contains',
     dm_message: 'Olá @{username}! 🚀 Vi seu comentário e separei o link especial para você:\n\n👉 https://seusite.com/oferta\n\nQualquer dúvida estou por aqui!',
@@ -37,6 +45,7 @@ let inMemoryRules: CampaignRule[] = [
   },
   {
     id: 'rule-demo-2',
+    account_id: null,
     name: 'Gatilho Promoção: "DESCONTO"',
     platform: 'instagram',
     post_id: null,
@@ -57,36 +66,190 @@ let inMemoryRules: CampaignRule[] = [
 
 let inMemoryLogs: ExecutionLog[] = [];
 
+// Função auxiliar para normalizar accounts de schemas variados (Supabase legada vs novo schema)
+function normalizeAccount(row: any): Account {
+  if (!row) return row;
+  const name = row.name || (row.username ? `@${row.username}` : 'Conta sem nome');
+  const token = row.page_access_token || row.access_token || '';
+  const igId = row.instagram_account_id || row.ig_user_id || null;
+  const pageId = row.page_id || null;
+  const isActive = row.is_active !== undefined
+    ? Boolean(row.is_active)
+    : (row.active !== undefined ? Boolean(row.active) : true);
+
+  return {
+    id: String(row.id),
+    name,
+    platform: row.platform || 'instagram',
+    page_id: pageId,
+    instagram_account_id: igId,
+    page_access_token: token,
+    app_id: row.app_id || null,
+    app_secret: row.app_secret || null,
+    verify_token: row.verify_token || 'manychat_secret_token_12345',
+    is_active: isActive,
+    notes: row.notes || (row.username ? `Perfil: @${row.username}` : null),
+    created_at: row.created_at,
+    updated_at: row.updated_at || row.created_at,
+  };
+}
+
+// --------------------------------------------------------------------------
+// DatabaseService
+// --------------------------------------------------------------------------
 export class DatabaseService {
   static get client(): SupabaseClient | null {
     return supabaseClient;
   }
 
-  // --- Campaign Rules ---
-  static async getRules(): Promise<CampaignRule[]> {
+  // ========== ACCOUNTS ==========
+
+  static async getAccounts(): Promise<Account[]> {
     if (supabaseClient) {
       try {
         const { data, error } = await supabaseClient
-          .from('campaign_rules')
+          .from('accounts')
           .select('*')
           .order('created_at', { ascending: false });
-
-        if (!error && data && data.length > 0) {
-          return data as CampaignRule[];
-        }
+        if (!error && data) return data.map(normalizeAccount);
       } catch (err) {
-        console.warn('[Supabase] Falha ao consultar campaign_rules remota, usando memória local:', (err as any).message);
+        console.warn('[Supabase] Falha ao consultar accounts:', (err as any).message);
       }
+    }
+    return inMemoryAccounts.map(normalizeAccount);
+  }
+
+  static async getAccountById(id: string): Promise<Account | null> {
+    if (supabaseClient) {
+      try {
+        const { data, error } = await supabaseClient
+          .from('accounts')
+          .select('*')
+          .eq('id', id)
+          .single();
+        if (!error && data) return normalizeAccount(data);
+      } catch (err) {
+        console.warn('[Supabase] Falha ao buscar account:', (err as any).message);
+      }
+    }
+    const mem = inMemoryAccounts.find(a => a.id === id);
+    return mem ? normalizeAccount(mem) : null;
+  }
+
+  /**
+   * Resolve qual account corresponde a uma page_id ou instagram_account_id recebida no payload da Meta.
+   * Retorna null se nenhuma conta for encontrada (usará credenciais do .env como fallback).
+   */
+  static async resolveAccountByPageId(pageId: string): Promise<Account | null> {
+    const all = await this.getAccounts();
+    const found = all.find(
+      a => (a.page_id === pageId || a.instagram_account_id === pageId || a.id === pageId) && a.is_active
+    );
+    return found || null;
+  }
+
+  static async createAccount(data: Omit<Account, 'id' | 'created_at' | 'updated_at'>): Promise<Account> {
+    const newAccount: Account = {
+      ...data,
+      id: 'acc_' + Math.random().toString(36).substr(2, 9),
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (supabaseClient) {
+      try {
+        const { data: created, error } = await supabaseClient
+          .from('accounts')
+          .insert([newAccount])
+          .select()
+          .single();
+        if (!error && created) return created as Account;
+      } catch (err) {
+        console.warn('[Supabase] Account insert falhou, salvando em memória:', (err as any).message);
+      }
+    }
+
+    inMemoryAccounts.unshift(newAccount);
+    return newAccount;
+  }
+
+  static async updateAccount(id: string, updates: Partial<Account>): Promise<Account | null> {
+    const timestamp = new Date().toISOString();
+    const safeUpdates = { ...updates };
+    delete (safeUpdates as any).id;
+    delete (safeUpdates as any).created_at;
+
+    if (supabaseClient) {
+      try {
+        const { data, error } = await supabaseClient
+          .from('accounts')
+          .update({ ...safeUpdates, updated_at: timestamp })
+          .eq('id', id)
+          .select()
+          .single();
+        if (!error && data) return data as Account;
+      } catch (err) {
+        console.warn('[Supabase] Account update falhou:', (err as any).message);
+      }
+    }
+
+    const idx = inMemoryAccounts.findIndex(a => a.id === id);
+    if (idx !== -1) {
+      inMemoryAccounts[idx] = { ...inMemoryAccounts[idx], ...safeUpdates, updated_at: timestamp };
+      return inMemoryAccounts[idx];
+    }
+    return null;
+  }
+
+  static async deleteAccount(id: string): Promise<boolean> {
+    if (supabaseClient) {
+      try {
+        const { error } = await supabaseClient.from('accounts').delete().eq('id', id);
+        if (!error) return true;
+      } catch (err) {
+        console.warn('[Supabase] Account delete falhou:', (err as any).message);
+      }
+    }
+    const before = inMemoryAccounts.length;
+    inMemoryAccounts = inMemoryAccounts.filter(a => a.id !== id);
+    return inMemoryAccounts.length < before;
+  }
+
+  // ========== CAMPAIGN RULES ==========
+
+  static async getRules(accountId?: string | null): Promise<CampaignRule[]> {
+    if (supabaseClient) {
+      try {
+        let query = supabaseClient
+          .from('campaign_rules')
+          .select('*, account:accounts(id,name,platform)')
+          .order('created_at', { ascending: false });
+
+        if (accountId !== undefined) {
+          // null significa regras globais; string filtra por conta específica
+          query = accountId === null
+            ? query.is('account_id', null)
+            : query.eq('account_id', accountId);
+        }
+
+        const { data, error } = await query;
+        if (!error && data && data.length > 0) return data as CampaignRule[];
+      } catch (err) {
+        console.warn('[Supabase] Falha ao consultar campaign_rules:', (err as any).message);
+      }
+    }
+    if (accountId !== undefined) {
+      return inMemoryRules.filter(r => r.account_id === accountId);
     }
     return inMemoryRules;
   }
 
-  static async getActiveRules(platform: 'instagram' | 'facebook'): Promise<CampaignRule[]> {
-    const rules = await this.getRules();
+  static async getActiveRules(platform: 'instagram' | 'facebook', accountId?: string | null): Promise<CampaignRule[]> {
+    const rules = await this.getRules(accountId);
     return rules.filter(r => r.is_active && (r.platform === platform || !r.platform));
   }
 
-  static async createRule(ruleData: Omit<CampaignRule, 'id' | 'created_at' | 'updated_at'>): Promise<CampaignRule> {
+  static async createRule(ruleData: Omit<CampaignRule, 'id' | 'created_at' | 'updated_at' | 'account'>): Promise<CampaignRule> {
     const newRule: CampaignRule = {
       ...ruleData,
       id: 'rule_' + Math.random().toString(36).substr(2, 9),
@@ -101,12 +264,9 @@ export class DatabaseService {
           .insert([newRule])
           .select()
           .single();
-
-        if (!error && data) {
-          return data as CampaignRule;
-        }
+        if (!error && data) return data as CampaignRule;
       } catch (err) {
-        console.warn('[Supabase] Insert falhou, salvando na memória:', (err as any).message);
+        console.warn('[Supabase] Rule insert falhou, salvando em memória:', (err as any).message);
       }
     }
 
@@ -125,12 +285,9 @@ export class DatabaseService {
           .eq('id', id)
           .select()
           .single();
-
-        if (!error && data) {
-          return data as CampaignRule;
-        }
+        if (!error && data) return data as CampaignRule;
       } catch (err) {
-        console.warn('[Supabase] Update falhou, atualizando na memória:', (err as any).message);
+        console.warn('[Supabase] Rule update falhou:', (err as any).message);
       }
     }
 
@@ -145,23 +302,19 @@ export class DatabaseService {
   static async deleteRule(id: string): Promise<boolean> {
     if (supabaseClient) {
       try {
-        const { error } = await supabaseClient
-          .from('campaign_rules')
-          .delete()
-          .eq('id', id);
-
+        const { error } = await supabaseClient.from('campaign_rules').delete().eq('id', id);
         if (!error) return true;
       } catch (err) {
-        console.warn('[Supabase] Delete falhou, removendo da memória:', (err as any).message);
+        console.warn('[Supabase] Rule delete falhou:', (err as any).message);
       }
     }
-
-    const initialLength = inMemoryRules.length;
+    const before = inMemoryRules.length;
     inMemoryRules = inMemoryRules.filter(r => r.id !== id);
-    return inMemoryRules.length < initialLength;
+    return inMemoryRules.length < before;
   }
 
-  // --- Execution Logs ---
+  // ========== EXECUTION LOGS ==========
+
   static async saveLog(logData: Omit<ExecutionLog, 'id' | 'created_at'>): Promise<ExecutionLog> {
     const newLog: ExecutionLog = {
       ...logData,
@@ -176,37 +329,39 @@ export class DatabaseService {
           .insert([newLog])
           .select()
           .single();
-
-        if (!error && data) {
-          return data as ExecutionLog;
-        }
+        if (!error && data) return data as ExecutionLog;
       } catch (err) {
-        console.warn('[Supabase] Log insert falhou, mantendo em memória:', (err as any).message);
+        console.warn('[Supabase] Log insert falhou:', (err as any).message);
       }
     }
 
     inMemoryLogs.unshift(newLog);
-    if (inMemoryLogs.length > 500) inMemoryLogs.pop(); // Limite de 500 logs locais
+    if (inMemoryLogs.length > 500) inMemoryLogs.pop();
     return newLog;
   }
 
-  static async getLogs(limit = 50): Promise<ExecutionLog[]> {
+  static async getLogs(limit = 100, accountId?: string): Promise<ExecutionLog[]> {
     if (supabaseClient) {
       try {
-        const { data, error } = await supabaseClient
+        let query = supabaseClient
           .from('execution_logs')
           .select('*')
           .order('created_at', { ascending: false })
           .limit(limit);
 
-        if (!error && data) {
-          return data as ExecutionLog[];
-        }
+        if (accountId) query = query.eq('account_id', accountId);
+
+        const { data, error } = await query;
+        if (!error && data) return data as ExecutionLog[];
       } catch (err) {
-        console.warn('[Supabase] Falha ao consultar execution_logs remota:', (err as any).message);
+        console.warn('[Supabase] Falha ao consultar execution_logs:', (err as any).message);
       }
     }
-    return inMemoryLogs.slice(0, limit);
+
+    const logs = accountId
+      ? inMemoryLogs.filter(l => l.account_id === accountId)
+      : inMemoryLogs;
+    return logs.slice(0, limit);
   }
 
   static async checkConnection(): Promise<{ connected: boolean; message: string }> {
@@ -214,10 +369,12 @@ export class DatabaseService {
       return { connected: false, message: 'Supabase não configurado' };
     }
     try {
-      const { error } = await supabaseClient.from('campaign_rules').select('id').limit(1);
-      if (error && error.code !== 'PGRST116') {
-        // Code 42P01 is table does not exist yet
-        return { connected: true, message: `Conectado ao Supabase (Tabelas precisam ser criadas via SQL)` };
+      const { error } = await supabaseClient.from('accounts').select('id').limit(1);
+      if (error && error.code === '42P01') {
+        return { connected: true, message: 'Conectado — execute sql/schema.sql para criar as tabelas' };
+      }
+      if (error) {
+        return { connected: true, message: `Conectado (${error.message})` };
       }
       return { connected: true, message: 'Conectado e tabelas prontas!' };
     } catch (err: any) {

@@ -3,10 +3,13 @@ import { DatabaseService } from '../services/supabase.js';
 
 const router = Router();
 
-// GET /api/rules
-router.get('/', async (_req: Request, res: Response) => {
+// GET /api/rules?account_id=xxx  (omitir = todas; 'global' = sem conta)
+router.get('/', async (req: Request, res: Response) => {
   try {
-    const rules = await DatabaseService.getRules();
+    const accountId = req.query.account_id as string | undefined;
+    // 'global' retorna regras sem conta vinculada
+    const filter = accountId === 'global' ? null : accountId;
+    const rules = await DatabaseService.getRules(filter);
     res.json(rules);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -17,6 +20,7 @@ router.get('/', async (_req: Request, res: Response) => {
 router.post('/', async (req: Request, res: Response) => {
   try {
     const {
+      account_id = null,
       name,
       platform = 'instagram',
       post_id = null,
@@ -34,6 +38,7 @@ router.post('/', async (req: Request, res: Response) => {
     }
 
     const newRule = await DatabaseService.createRule({
+      account_id: account_id || null,
       name,
       platform,
       post_id: post_id ? post_id.trim() : null,

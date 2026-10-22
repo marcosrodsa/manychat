@@ -2,11 +2,28 @@ export type PlatformType = 'instagram' | 'facebook';
 
 export type MatchType = 'exact' | 'contains' | 'regex' | 'any';
 
-export interface CampaignRule {
+export interface Account {
   id: string;
   name: string;
   platform: PlatformType;
-  post_id: string | null; // null means all posts
+  page_id?: string | null;
+  instagram_account_id?: string | null;
+  page_access_token: string;
+  app_id?: string | null;
+  app_secret?: string | null;
+  verify_token?: string;
+  is_active: boolean;
+  notes?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CampaignRule {
+  id: string;
+  account_id?: string | null;  // null = regra global usando credenciais do .env
+  name: string;
+  platform: PlatformType;
+  post_id: string | null;
   keywords: string[];
   match_type: MatchType;
   dm_message: string;
@@ -16,10 +33,13 @@ export interface CampaignRule {
   delay_seconds: number;
   created_at?: string;
   updated_at?: string;
+  // join
+  account?: Account;
 }
 
 export interface ExecutionLog {
   id: string;
+  account_id?: string | null;
   rule_id?: string | null;
   platform: PlatformType;
   post_id: string;
@@ -42,6 +62,8 @@ export interface ParsedCommentEvent {
   commentText: string;
   timestamp: number;
   rawPayload?: any;
+  // Identified account (resolved from page_id in payload)
+  accountId?: string | null;
 }
 
 export interface SimulationRequest {
@@ -50,6 +72,7 @@ export interface SimulationRequest {
   commentText: string;
   username?: string;
   userId?: string;
+  accountId?: string;
 }
 
 export interface SimulationResult {

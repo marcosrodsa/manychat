@@ -1,136 +1,126 @@
 import axios from 'axios';
 import { config } from '../config/index.js';
-import { PlatformType } from '../types/index.js';
+import { Account, PlatformType } from '../types/index.js';
+
+const GRAPH_BASE = `https://graph.facebook.com/${config.meta.graphApiVersion}`;
+
+/**
+ * Resolve credenciais: usa a conta cadastrada se disponível,
+ * caso contrário usa fallback do .env.
+ */
+function resolveCredentials(platform: PlatformType, account?: Account | null) {
+  if (account) {
+    return {
+      token: account.page_access_token,
+      accountId: platform === 'instagram'
+        ? (account.instagram_account_id || account.page_id || '')
+        : (account.page_id || ''),
+    };
+  }
+  // Fallback: credenciais globais do .env
+  return {
+    token: config.meta.pageAccessToken,
+    accountId: platform === 'instagram'
+      ? (config.meta.instagramAccountId || config.meta.pageId)
+      : config.meta.pageId,
+  };
+}
 
 export class MetaApiService {
-  private static baseUrl = `https://graph.facebook.com/${config.meta.graphApiVersion}`;
 
   /**
-   * Envia uma mensagem privada (Private Reply) respondendo a um comentário no Instagram ou Facebook
+   * Envia DM privada (Private Reply) respondendo a um comentário.
+   * Aceita uma conta específica ou usa fallback do .env.
    */
   static async sendPrivateReply(
     platform: PlatformType,
     commentId: string,
-    messageText: string
+    messageText: string,
+    account?: Account | null,
   ): Promise<{ success: boolean; messageId?: string; error?: string }> {
-    const token = config.meta.pageAccessToken;
-    const accountId = platform === 'instagram'
-      ? config.meta.instagramAccountId || config.meta.pageId
-      : config.meta.pageId;
+    const { token, accountId } = resolveCredentials(platform, account);
 
     if (!token || !accountId) {
-      console.log(`[Meta API: Simulado] Token ou Account ID ausente. DM enviada em modo simulação para o comentário ${commentId}: "${messageText}"`);
+      console.log(`[Meta API: Simulado] Token/AccountID ausente. DM simulada para ${commentId}: "${messageText}"`);
       return {
         success: true,
         messageId: `sim_${Date.now()}`,
-        error: 'Simulação: Adicione META_PAGE_ACCESS_TOKEN e META_INSTAGRAM_ACCOUNT_ID no .env para envio real'
+        error: 'Simulação: configure META_PAGE_ACCESS_TOKEN e META_INSTAGRAM_ACCOUNT_ID (ou cadastre uma conta)',
       };
     }
 
     try {
-      const url = `${this.baseUrl}/${accountId}/messages`;
-      const payload = {
-        recipient: {
-          comment_id: commentId
-        },
-        message: {
-          text: messageText
-        }
-      };
-
-      const response = await axios.post(url, payload, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        timeout: 10000
+      const url = `${GRAPH_BASE}/${accountId}/messages`;
+      const response = await axios.post(url, {
+        recipient: { comment_id: commentId },
+        message: { text: messageText },
+      }, {
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        timeout: 10000,
       });
 
-      console.log(`[Meta API] Direct enviado com sucesso via Private Reply! ID: ${response.data.message_id || response.data.recipient_id}`);
-      return {
-        success: true,
-        messageId: response.data.message_id || response.data.recipient_id
-      };
+      const msgId = response.data.message_id || response.data.recipient_id;
+      console.log(`[Meta API] DM enviada! ID: ${msgId}`);
+      return { success: true, messageId: msgId };
     } catch (err: any) {
       const errorMsg = err.response?.data?.error?.message || err.message;
-      console.error(`[Meta API] Erro ao enviar Private Reply (${platform}):`, errorMsg);
-      return {
-        success: false,
-        error: errorMsg
-      };
+      console.error(`[Meta API] Erro ao enviar DM (${platform}):`, errorMsg);
+      return { success: false, error: errorMsg };
     }
   }
 
   /**
-   * Responde publicamente a um comentário no post
+   * Responde publicamente a um comentário no post.
    */
   static async replyToComment(
     platform: PlatformType,
     commentId: string,
-    replyText: string
+    replyText: string,
+    account?: Account | null,
   ): Promise<{ success: boolean; replyId?: string; error?: string }> {
-    const token = config.meta.pageAccessToken;
+    const { token } = resolveCredentials(platform, account);
 
     if (!token) {
-      console.log(`[Meta API: Simulado] Resposta pública simulada para comentário ${commentId}: "${replyText}"`);
+      console.log(`[Meta API: Simulado] Resposta pública simulada para ${commentId}: "${replyText}"`);
       return { success: true, replyId: `sim_reply_${Date.now()}` };
     }
 
     try {
-      // Instagram: /{comment-id}/replies
-      // Facebook: /{comment-id}/comments
       const endpoint = platform === 'instagram' ? 'replies' : 'comments';
-      const url = `${this.baseUrl}/${commentId}/${endpoint}`;
+      const url = `${GRAPH_BASE}/${commentId}/${endpoint}`;
 
-      const response = await axios.post(url, {
-        message: replyText
-      }, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        timeout: 10000
+      const response = await axios.post(url, { message: replyText }, {
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        timeout: 10000,
       });
 
-      console.log(`[Meta API] Resposta pública publicada com sucesso! ID: ${response.data.id}`);
-      return {
-        success: true,
-        replyId: response.data.id
-      };
+      console.log(`[Meta API] Resposta pública publicada! ID: ${response.data.id}`);
+      return { success: true, replyId: response.data.id };
     } catch (err: any) {
       const errorMsg = err.response?.data?.error?.message || err.message;
       console.error(`[Meta API] Erro ao responder comentário publicamente:`, errorMsg);
-      return {
-        success: false,
-        error: errorMsg
-      };
+      return { success: false, error: errorMsg };
     }
   }
 
   /**
-   * Verifica a validade do Token da Meta
+   * Verifica a validade de um token (global ou de uma conta específica).
    */
-  static async checkToken(): Promise<{ valid: boolean; name?: string; error?: string }> {
-    const token = config.meta.pageAccessToken;
+  static async checkToken(account?: Account | null): Promise<{ valid: boolean; name?: string; error?: string }> {
+    const token = account ? account.page_access_token : config.meta.pageAccessToken;
+
     if (!token) {
-      return { valid: false, error: 'META_PAGE_ACCESS_TOKEN não configurado no .env' };
+      return { valid: false, error: 'Token não configurado' };
     }
 
     try {
-      const response = await axios.get(`${this.baseUrl}/me?fields=id,name`, {
+      const response = await axios.get(`${GRAPH_BASE}/me?fields=id,name`, {
         headers: { Authorization: `Bearer ${token}` },
-        timeout: 5000
+        timeout: 5000,
       });
-
-      return {
-        valid: true,
-        name: response.data.name
-      };
+      return { valid: true, name: response.data.name };
     } catch (err: any) {
-      return {
-        valid: false,
-        error: err.response?.data?.error?.message || err.message
-      };
+      return { valid: false, error: err.response?.data?.error?.message || err.message };
     }
   }
 }

@@ -8,6 +8,7 @@ import rulesRoutes from './routes/rules.routes.js';
 import logsRoutes from './routes/logs.routes.js';
 import simulateRoutes from './routes/simulate.routes.js';
 import healthRoutes from './routes/health.routes.js';
+import accountsRoutes from './routes/accounts.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,6 +26,7 @@ app.use(express.static(publicPath));
 
 // API Routes
 app.use('/api/webhook', webhookRoutes);
+app.use('/api/accounts', accountsRoutes);
 app.use('/api/rules', rulesRoutes);
 app.use('/api/logs', logsRoutes);
 app.use('/api/simulate', simulateRoutes);

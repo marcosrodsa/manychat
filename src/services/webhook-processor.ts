@@ -2,11 +2,12 @@ import { DatabaseService } from './supabase.js';
 import { RuleEngine } from './rule-engine.js';
 import { MetaApiService } from './meta-api.js';
 import { N8nService } from './n8n.js';
-import { ParsedCommentEvent, ExecutionLog, SimulationResult } from '../types/index.js';
+import { Account, ParsedCommentEvent, ExecutionLog, SimulationResult } from '../types/index.js';
 
 export class WebhookProcessor {
   /**
-   * Extrai e normaliza eventos de comentários a partir de payloads oficiais da Meta
+   * Extrai e normaliza eventos de comentários a partir de payloads oficiais da Meta.
+   * Também tenta identificar a conta pelo page_id presente no payload.
    */
   static parseMetaPayload(body: any): ParsedCommentEvent[] {
     const events: ParsedCommentEvent[] = [];
@@ -14,40 +15,43 @@ export class WebhookProcessor {
     try {
       if (body.object === 'instagram' && Array.isArray(body.entry)) {
         for (const entry of body.entry) {
+          const entryPageId = entry.id; // ID da conta Instagram no payload
           if (Array.isArray(entry.changes)) {
             for (const change of entry.changes) {
               if (change.field === 'comments') {
                 const val = change.value;
                 events.push({
                   platform: 'instagram',
-                  postId: val.media?.id || entry.id || 'unknown_post',
+                  postId: val.media?.id || entryPageId || 'unknown_post',
                   commentId: val.id,
                   userId: val.from?.id || 'unknown_user',
                   username: val.from?.username || 'usuario',
                   commentText: val.text || '',
                   timestamp: val.created_time ? Number(val.created_time) * 1000 : Date.now(),
                   rawPayload: val,
+                  accountId: entryPageId || null,
                 });
               }
             }
           }
         }
       } else if (body.object === 'page' && Array.isArray(body.entry)) {
-        // Facebook Page Feed / Comments
         for (const entry of body.entry) {
+          const entryPageId = entry.id;
           if (Array.isArray(entry.changes)) {
             for (const change of entry.changes) {
               if (change.field === 'feed' && change.value.item === 'comment' && change.value.verb === 'add') {
                 const val = change.value;
                 events.push({
                   platform: 'facebook',
-                  postId: val.post_id || entry.id || 'unknown_post',
+                  postId: val.post_id || entryPageId || 'unknown_post',
                   commentId: val.comment_id,
                   userId: val.sender_id || val.from?.id || 'unknown_user',
                   username: val.sender_name || val.from?.name || 'usuario',
                   commentText: val.message || '',
                   timestamp: val.created_time ? Number(val.created_time) * 1000 : Date.now(),
                   rawPayload: val,
+                  accountId: entryPageId || null,
                 });
               }
             }
@@ -62,21 +66,48 @@ export class WebhookProcessor {
   }
 
   /**
-   * Processa um evento individual de comentário
+   * Resolve a conta cadastrada a partir do page_id presente no evento.
+   * Retorna null se não encontrar — usará credenciais do .env como fallback.
+   */
+  static async resolveAccount(event: ParsedCommentEvent): Promise<Account | null> {
+    if (!event.accountId) return null;
+    return DatabaseService.resolveAccountByPageId(event.accountId);
+  }
+
+  /**
+   * Processa um evento individual de comentário.
    */
   static async processComment(event: ParsedCommentEvent, isSimulation = false): Promise<SimulationResult> {
     console.log(`[WebhookProcessor] Processando comentário de @${event.username} (${event.platform}): "${event.commentText}"`);
 
-    // 1. Busca regras ativas do banco / Supabase
-    const activeRules = await DatabaseService.getActiveRules(event.platform);
+    // 1. Resolve conta pelo page_id (multi-account)
+    const account = event.accountId
+      ? await this.resolveAccount(event)
+      : null;
 
-    // 2. Avalia correspondência
+    if (account) {
+      console.log(`[WebhookProcessor] Conta identificada: "${account.name}" (${account.id})`);
+      // Sobrescreve accountId no evento com o ID interno
+      event.accountId = account.id;
+    }
+
+    // 2. Busca regras ativas: primeiro tenta regras da conta, depois regras globais
+    let activeRules = await DatabaseService.getActiveRules(event.platform, account?.id ?? null);
+
+    // Se a conta existe mas não tem regras próprias, busca regras globais
+    if (activeRules.length === 0 && account) {
+      console.log(`[WebhookProcessor] Conta sem regras próprias, usando regras globais.`);
+      activeRules = await DatabaseService.getActiveRules(event.platform, null);
+    }
+
+    // 3. Avalia correspondência
     const matchedRule = RuleEngine.findMatchingRule(activeRules, event);
 
     if (!matchedRule) {
-      console.log(`[WebhookProcessor] Nenhuma regra correspondente para o comentário: "${event.commentText}"`);
+      console.log(`[WebhookProcessor] Nenhuma regra correspondente para: "${event.commentText}"`);
 
       const log = await DatabaseService.saveLog({
+        account_id: account?.id ?? null,
         rule_id: null,
         platform: event.platform,
         post_id: event.postId,
@@ -89,7 +120,6 @@ export class WebhookProcessor {
         public_reply_status: 'disabled',
       });
 
-      // Dispara n8n mesmo sem regra, caso o usuário queira logar tudo lá
       await N8nService.triggerWebhook(event, null, 'skipped');
 
       return {
@@ -104,44 +134,42 @@ export class WebhookProcessor {
 
     console.log(`[WebhookProcessor] Regra acionada: "${matchedRule.name}" (Delay: ${matchedRule.delay_seconds}s)`);
 
-    // 3. Prepara mensagens
+    // 4. Prepara mensagens
     const dmText = RuleEngine.formatDmMessage(matchedRule.dm_message, event);
     const publicReplyText = RuleEngine.pickPublicReply(matchedRule, event);
 
-    // 4. Se não for simulação, aplica delay e dispara Meta API
+    // 5. Se não for simulação, aplica delay e dispara Meta API com credenciais corretas
     let dmSuccess = true;
     let dmError: string | null = null;
     let publicSuccess = false;
 
     if (!isSimulation) {
-      // Delay humanizado contra bloqueio da Meta
       if (matchedRule.delay_seconds > 0) {
         await new Promise(resolve => setTimeout(resolve, matchedRule.delay_seconds * 1000));
       }
 
-      // Envia Private Reply no Direct
-      const dmRes = await MetaApiService.sendPrivateReply(event.platform, event.commentId, dmText);
+      // Usa account para resolver token correto (ou fallback .env)
+      const dmRes = await MetaApiService.sendPrivateReply(event.platform, event.commentId, dmText, account);
       dmSuccess = dmRes.success;
       dmError = dmRes.error || null;
 
-      // Responde comentário publicamente (se configurado)
       if (publicReplyText) {
-        const pubRes = await MetaApiService.replyToComment(event.platform, event.commentId, publicReplyText);
+        const pubRes = await MetaApiService.replyToComment(event.platform, event.commentId, publicReplyText, account);
         publicSuccess = pubRes.success;
       }
     } else {
-      // Modo simulação
       console.log(`[Simulação] DM preparada: "${dmText}"`);
       if (publicReplyText) {
         console.log(`[Simulação] Resposta pública preparada: "${publicReplyText}"`);
       }
     }
 
-    // 5. Notifica n8n
+    // 6. Notifica n8n
     await N8nService.triggerWebhook(event, matchedRule, isSimulation ? 'simulated' : dmSuccess ? 'sent' : 'failed');
 
-    // 6. Registra no Supabase
+    // 7. Registra no Supabase
     const log = await DatabaseService.saveLog({
+      account_id: account?.id ?? null,
       rule_id: matchedRule.id,
       platform: event.platform,
       post_id: event.postId,
