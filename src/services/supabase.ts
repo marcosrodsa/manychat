@@ -415,7 +415,7 @@ export class DatabaseService {
   // ========== EXECUTION LOGS ==========
 
   static async saveLog(logData: Omit<ExecutionLog, 'id' | 'created_at'>): Promise<ExecutionLog> {
-    const newLog: ExecutionLog = {
+    const memoryLog: ExecutionLog = {
       ...logData,
       id: 'log_' + Math.random().toString(36).substr(2, 9),
       created_at: new Date().toISOString(),
@@ -423,35 +423,78 @@ export class DatabaseService {
 
     if (supabaseClient) {
       try {
+        const payload: any = {
+          rule_id: logData.rule_id || null,
+          platform: logData.platform,
+          post_id: logData.post_id,
+          comment_id: logData.comment_id,
+          user_id: logData.user_id,
+          username: logData.username,
+          comment_text: logData.comment_text,
+          dm_status: logData.dm_status,
+          dm_error_message: logData.dm_error_message || null,
+          public_reply_status: logData.public_reply_status,
+        };
+
+        if (logData.account_id) {
+          payload.account_id = logData.account_id;
+        }
+
         const { data, error } = await supabaseClient
           .from('execution_logs')
-          .insert([newLog])
+          .insert([payload])
           .select()
           .single();
-        if (!error && data) return data as ExecutionLog;
+
+        if (!error && data) {
+          return {
+            ...data,
+            account_id: logData.account_id || null,
+          } as ExecutionLog;
+        }
+
+        // Se falhou por conta da coluna account_id inexistente
+        if (error && payload.account_id) {
+          delete payload.account_id;
+          const { data: retryData, error: retryErr } = await supabaseClient
+            .from('execution_logs')
+            .insert([payload])
+            .select()
+            .single();
+
+          if (!retryErr && retryData) {
+            return {
+              ...retryData,
+              account_id: logData.account_id || null,
+            } as ExecutionLog;
+          }
+        }
       } catch (err) {
         console.warn('[Supabase] Log insert falhou:', (err as any).message);
       }
     }
 
-    inMemoryLogs.unshift(newLog);
+    inMemoryLogs.unshift(memoryLog);
     if (inMemoryLogs.length > 500) inMemoryLogs.pop();
-    return newLog;
+    return memoryLog;
   }
 
   static async getLogs(limit = 100, accountId?: string): Promise<ExecutionLog[]> {
     if (supabaseClient) {
       try {
-        let query = supabaseClient
+        const { data, error } = await supabaseClient
           .from('execution_logs')
           .select('*')
           .order('created_at', { ascending: false })
           .limit(limit);
 
-        if (accountId) query = query.eq('account_id', accountId);
-
-        const { data, error } = await query;
-        if (!error && data) return data as ExecutionLog[];
+        if (!error && data) {
+          let list = data as ExecutionLog[];
+          if (accountId) {
+            list = list.filter(l => (l.account_id || null) === accountId);
+          }
+          return list;
+        }
       } catch (err) {
         console.warn('[Supabase] Falha ao consultar execution_logs:', (err as any).message);
       }
