@@ -2,7 +2,7 @@ import { DatabaseService } from './supabase.js';
 import { RuleEngine } from './rule-engine.js';
 import { MetaApiService } from './meta-api.js';
 import { N8nService } from './n8n.js';
-import { Account, ParsedCommentEvent, ExecutionLog, SimulationResult } from '../types/index.js';
+import { Account, CampaignRule, ParsedCommentEvent, ExecutionLog, SimulationResult } from '../types/index.js';
 
 export class WebhookProcessor {
   /**
@@ -77,7 +77,11 @@ export class WebhookProcessor {
   /**
    * Processa um evento individual de comentário.
    */
-  static async processComment(event: ParsedCommentEvent, isSimulation = false): Promise<SimulationResult> {
+  static async processComment(
+    event: ParsedCommentEvent,
+    isSimulation = false,
+    specificRuleId?: string | null
+  ): Promise<SimulationResult> {
     console.log(`[WebhookProcessor] Processando comentário de @${event.username} (${event.platform}): "${event.commentText}"`);
 
     // 1. Resolve conta pelo page_id (multi-account)
@@ -91,13 +95,28 @@ export class WebhookProcessor {
       event.accountId = account.id;
     }
 
-    // 2. Busca regras ativas: primeiro tenta regras da conta, depois regras globais
-    let activeRules = await DatabaseService.getActiveRules(event.platform, account?.id ?? null);
+    // 2. Busca regras ativas
+    let activeRules: CampaignRule[] = [];
 
-    // Se a conta existe mas não tem regras próprias, busca regras globais
-    if (activeRules.length === 0 && account) {
-      console.log(`[WebhookProcessor] Conta sem regras próprias, usando regras globais.`);
-      activeRules = await DatabaseService.getActiveRules(event.platform, null);
+    // Se foi selecionada uma regra específica (ex: simulador), prioriza ela
+    if (specificRuleId) {
+      const allRules = await DatabaseService.getRules();
+      const specific = allRules.find(r => r.id === specificRuleId);
+      if (specific && specific.is_active) {
+        activeRules = [specific];
+        console.log(`[WebhookProcessor] Usando regra específica selecionada: "${specific.name}" (${specific.id})`);
+      }
+    }
+
+    if (activeRules.length === 0) {
+      // Primeiro tenta regras da conta, depois regras globais
+      activeRules = await DatabaseService.getActiveRules(event.platform, account?.id ?? null);
+
+      // Se a conta existe mas não tem regras próprias, busca regras globais
+      if (activeRules.length === 0 && account) {
+        console.log(`[WebhookProcessor] Conta sem regras próprias, usando regras globais.`);
+        activeRules = await DatabaseService.getActiveRules(event.platform, null);
+      }
     }
 
     // 3. Avalia correspondência
@@ -123,9 +142,15 @@ export class WebhookProcessor {
       await N8nService.triggerWebhook(event, null, 'skipped');
 
       return {
+        matched: false,
         matchedRule: null,
+        rule: null,
         preparedDm: null,
+        dmMessage: null,
+        dmSent: false,
         preparedPublicReply: null,
+        publicReply: null,
+        publicReplySent: false,
         delaySeconds: 0,
         n8nDispatched: true,
         log,
@@ -185,9 +210,15 @@ export class WebhookProcessor {
     });
 
     return {
+      matched: true,
       matchedRule,
+      rule: matchedRule,
       preparedDm: dmText,
+      dmMessage: dmText,
+      dmSent: true,
       preparedPublicReply: publicReplyText,
+      publicReply: publicReplyText,
+      publicReplySent: Boolean(publicReplyText),
       delaySeconds: matchedRule.delay_seconds,
       n8nDispatched: true,
       log,

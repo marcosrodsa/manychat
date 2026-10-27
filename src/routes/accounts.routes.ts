@@ -107,6 +107,33 @@ router.delete('/:id', async (req: Request, res: Response) => {
   }
 });
 
+// POST /api/accounts/test-token — testa qualquer token passado no body
+router.post('/test-token', async (req: Request, res: Response) => {
+  try {
+    const { token } = req.body;
+    if (!token) return res.status(400).json({ valid: false, error: 'Token não informado.' });
+
+    const result = await MetaApiService.checkToken({
+      id: 'temp',
+      name: 'Temp Test',
+      platform: 'instagram',
+      page_id: null,
+      instagram_account_id: null,
+      page_access_token: token,
+      app_id: null,
+      app_secret: null,
+      verify_token: '',
+      is_active: true,
+      notes: null,
+      created_at: '',
+      updated_at: '',
+    });
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ valid: false, error: err.message });
+  }
+});
+
 // POST /api/accounts/:id/test — testa o token da conta
 router.post('/:id/test', async (req: Request, res: Response) => {
   try {

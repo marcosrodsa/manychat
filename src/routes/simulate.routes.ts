@@ -15,6 +15,8 @@ router.post('/', async (req: Request, res: Response) => {
       userId = 'user_demo_456',
       accountId = null,
       account_id = null,
+      ruleId = null,
+      rule_id = null,
     } = req.body;
 
     if (!commentText) {
@@ -32,8 +34,12 @@ router.post('/', async (req: Request, res: Response) => {
       accountId: accountId || account_id || null,
     };
 
-    // Processa com a flag isSimulation = true
-    const result = await WebhookProcessor.processComment(event, true);
+    // Processa com a flag isSimulation = true e prioriza ruleId se informado
+    const result = await WebhookProcessor.processComment(
+      event,
+      true,
+      ruleId || rule_id || null
+    );
 
     res.json({
       success: true,

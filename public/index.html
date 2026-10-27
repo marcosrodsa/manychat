@@ -934,8 +934,8 @@ function navigate(page) {
 document.querySelectorAll('.nav-item[data-page]').forEach(el => el.addEventListener('click', () => navigate(el.dataset.page)));
 
 /* MODAL */
-function openModal(name) {
-  if (name === 'new-rule') {
+function openModal(name, isEdit = false) {
+  if (name === 'new-rule' && !isEdit) {
     keywords = [];
     document.getElementById('modal-rule-title').textContent = 'Nova Automação';
     document.getElementById('edit-rule-id').value = '';
@@ -1192,11 +1192,28 @@ async function testAccount(id) {
 }
 
 async function testAccountToken() {
+  const token = document.getElementById('acc-token').value.trim();
   const editId = document.getElementById('edit-account-id').value;
-  if (editId) {
+
+  if (token) {
+    toast('Testando conexão com a Meta API...', 'info', 2000);
+    try {
+      const res = await apiFetch('/api/accounts/test-token', {
+        method: 'POST',
+        body: JSON.stringify({ token }),
+      });
+      if (res.valid) {
+        toast(`Token válido! Nome: ${res.name || 'OK'}`, 'success', 5000);
+      } else {
+        toast(`Token inválido: ${res.error || 'Erro desconhecido'}`, 'error', 5000);
+      }
+    } catch (err) {
+      toast('Erro ao testar: ' + err.message, 'error');
+    }
+  } else if (editId) {
     await testAccount(editId);
   } else {
-    toast('Salve a conta antes de testar a conexão.', 'info');
+    toast('Cole o token no campo acima para testar.', 'info');
   }
 }
 
@@ -1280,9 +1297,10 @@ function setRuleFilter(f) {
 async function saveRule() {
   const name = document.getElementById('rule-name').value.trim();
   const dm = document.getElementById('rule-dm-message').value.trim();
+  const matchType = document.getElementById('rule-match-type').value;
   if (!name) { toast('Informe o nome da automação','error'); return; }
-  if (!keywords.length) { toast('Adicione ao menos uma palavra-chave','error'); return; }
-  if (!dm) { toast('Escreva a mensagem do Direct','error'); return; }
+  if (!keywords.length && matchType !== 'any') { toast('Adicione ao menos uma palavra-chave (digite e aperte Enter)','error'); return; }
+  if (!dm) { toast('Escreva a mensagem do Direct (DM) que será enviada','error'); return; }
   const repliesRaw = document.getElementById('rule-public-replies').value.trim();
   const accVal = document.getElementById('rule-account-id')?.value;
   const payload = {
@@ -1290,8 +1308,8 @@ async function saveRule() {
     name,
     platform: document.getElementById('rule-platform').value,
     post_id: document.getElementById('rule-post-id').value.trim() || null,
-    keywords,
-    match_type: document.getElementById('rule-match-type').value,
+    keywords: keywords.length ? keywords : ['*'],
+    match_type: matchType,
     dm_message: dm,
     public_reply_enabled: document.getElementById('rule-public-reply-enabled').checked,
     public_replies: repliesRaw ? repliesRaw.split('\n').map(s=>s.trim()).filter(Boolean) : ['Te enviei no Direct! 🚀'],
@@ -1327,7 +1345,7 @@ function editRule(id) {
   document.getElementById('rule-active').checked = rule.is_active!==false;
   document.getElementById('public-replies-area').style.display = rule.public_reply_enabled!==false?'':'none';
   renderKwTags();
-  openModal('new-rule');
+  openModal('new-rule', true);
 }
 
 async function toggleRule(id, currentActive) {
@@ -1419,6 +1437,7 @@ async function runSimulation() {
   const platform = document.getElementById('sim-platform').value;
   const postId = document.getElementById('sim-post-id').value.trim()||'sim_post_001';
   const accountId = document.getElementById('sim-account')?.value || null;
+  const ruleId = document.getElementById('sim-rule')?.value || null;
 
   if(!comment) { toast('Digite o texto do comentário','error'); return; }
   const btn = document.getElementById('sim-btn');
@@ -1434,23 +1453,30 @@ async function runSimulation() {
       platform,
       postId: postId,
       accountId: accountId || undefined,
+      ruleId: ruleId || undefined,
     };
     const res = await apiFetch('/api/simulate', { method:'POST', body: JSON.stringify(payload) });
     const result = res.simulation || res;
+    const ruleObj = result.matchedRule || result.rule;
+    const isMatched = Boolean(ruleObj || result.matched);
+    const dmMsg = result.preparedDm || result.dmMessage || result.dm_message;
+    const pubMsg = result.preparedPublicReply || result.publicReply || result.public_reply;
+    const hasDm = Boolean(result.dmSent || result.dm_sent || dmMsg);
+    const hasPub = Boolean(result.publicReplySent || result.public_reply_sent || pubMsg);
+
     let chatExtra = '';
-    if(result.dmSent || result.dm_sent) chatExtra += `<div class="chat-msg sent"><div class="chat-bubble sent-dm">✉️ DM: ${result.dmMessage||result.dm_message||'Mensagem enviada!'}</div><div class="chat-avatar" style="background:linear-gradient(135deg,#6366f1,#4f46e5);">🤖</div></div>`;
-    if(result.publicReplySent || result.public_reply_sent) chatExtra += `<div class="chat-msg"><div class="chat-avatar" style="background:linear-gradient(135deg,#6366f1,#4f46e5);">🤖</div><div class="chat-bubble comment-reply">💬 Pública: ${result.publicReply||result.public_reply||'✓'}</div></div>`;
-    if(!result.dmSent && !result.dm_sent && !result.publicReplySent && !result.public_reply_sent) chatExtra = `<div class="chat-ts" style="color:var(--warning)">⚠️ Nenhuma regra correspondeu</div>`;
+    if(hasDm) chatExtra += `<div class="chat-msg sent"><div class="chat-bubble sent-dm">✉️ DM: ${dmMsg||'Mensagem enviada!'}</div><div class="chat-avatar" style="background:linear-gradient(135deg,#6366f1,#4f46e5);">🤖</div></div>`;
+    if(hasPub) chatExtra += `<div class="chat-msg"><div class="chat-avatar" style="background:linear-gradient(135deg,#6366f1,#4f46e5);">🤖</div><div class="chat-bubble comment-reply">💬 Pública: ${pubMsg||'✓'}</div></div>`;
+    if(!isMatched) chatExtra = `<div class="chat-ts" style="color:var(--warning)">⚠️ Nenhuma regra correspondeu</div>`;
     chat.innerHTML = `<div class="chat-ts">${ts}</div><div class="chat-msg"><div class="chat-avatar">👤</div><div class="chat-bubble received">💬 <strong>@${username}</strong>: ${comment}</div></div>${chatExtra}`;
     document.getElementById('sim-result-card').style.display = '';
-    const isMatched = result.matched !== false && (result.rule || result.dmSent || result.dm_sent);
     document.getElementById('sim-result-content').innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">
-      <div class="health-row"><span class="text-sm">Regra correspondida</span><span class="pill ${isMatched?'green':'yellow'}">${isMatched?'✓ Sim ('+(result.rule?.name||'Acionada')+')':'✗ Nenhuma'}</span></div>
-      <div class="health-row"><span class="text-sm">DM enviada</span><span class="pill ${result.dmSent||result.dm_sent?'green':'yellow'}">${result.dmSent||result.dm_sent?'✓ Sim':'— Não'}</span></div>
-      <div class="health-row"><span class="text-sm">Resposta pública</span><span class="pill ${result.publicReplySent||result.public_reply_sent?'green':'yellow'}">${result.publicReplySent||result.public_reply_sent?'✓ Sim':'— Não'}</span></div>
+      <div class="health-row"><span class="text-sm">Regra correspondida</span><span class="pill ${isMatched?'green':'yellow'}">${isMatched?'✓ Sim ('+(ruleObj?.name||'Acionada')+')':'✗ Nenhuma'}</span></div>
+      <div class="health-row"><span class="text-sm">DM enviada</span><span class="pill ${hasDm?'green':'yellow'}">${hasDm?'✓ Sim':'— Não'}</span></div>
+      <div class="health-row"><span class="text-sm">Resposta pública</span><span class="pill ${hasPub?'green':'yellow'}">${hasPub?'✓ Sim':'— Não'}</span></div>
       ${result.error?`<div class="health-row"><span class="text-sm text-danger">Erro</span><span class="text-xs text-danger">${result.error}</span></div>`:''}
     </div>`;
-    toast('Simulação concluída!','success');
+    toast(isMatched ? 'Simulação concluída com sucesso!' : 'Simulação concluída (nenhuma regra ativada)', isMatched ? 'success' : 'info');
   } catch(e) {
     chat.innerHTML += `<div class="chat-ts" style="color:var(--danger)">✗ Erro: ${e.message}</div>`;
     toast('Erro na simulação: '+e.message,'error');

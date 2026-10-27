@@ -76,9 +76,15 @@ export interface SimulationRequest {
 }
 
 export interface SimulationResult {
+  matched?: boolean;
   matchedRule: CampaignRule | null;
+  rule?: CampaignRule | null;
   preparedDm: string | null;
+  dmMessage?: string | null;
+  dmSent?: boolean;
   preparedPublicReply: string | null;
+  publicReply?: string | null;
+  publicReplySent?: boolean;
   delaySeconds: number;
   n8nDispatched: boolean;
   log: ExecutionLog;

@@ -149,45 +149,97 @@ export class DatabaseService {
   }
 
   static async createAccount(data: Omit<Account, 'id' | 'created_at' | 'updated_at'>): Promise<Account> {
+    if (supabaseClient) {
+      try {
+        // Tentativa 1: schema moderno completo
+        const modernPayload: any = {
+          name: data.name,
+          platform: data.platform || 'instagram',
+          page_id: data.page_id || null,
+          instagram_account_id: data.instagram_account_id || null,
+          page_access_token: data.page_access_token,
+          app_id: data.app_id || null,
+          app_secret: data.app_secret || null,
+          verify_token: data.verify_token || 'manychat_secret_token_12345',
+          is_active: data.is_active !== false,
+          notes: data.notes || null,
+        };
+        const { data: created, error } = await supabaseClient
+          .from('accounts')
+          .insert([modernPayload])
+          .select()
+          .single();
+        if (!error && created) return normalizeAccount(created);
+
+        // Tentativa 2: schema legado (colunas ig_user_id, access_token, active)
+        const legacyPayload: any = {
+          name: data.name,
+          username: data.name ? data.name.replace(/^@/, '') : null,
+          ig_user_id: data.instagram_account_id || data.page_id || null,
+          access_token: data.page_access_token,
+          active: data.is_active !== false,
+        };
+        const { data: legacyCreated, error: legacyErr } = await supabaseClient
+          .from('accounts')
+          .insert([legacyPayload])
+          .select()
+          .single();
+        if (!legacyErr && legacyCreated) return normalizeAccount(legacyCreated);
+      } catch (err) {
+        console.warn('[Supabase] Account insert falhou:', (err as any).message);
+      }
+    }
+
     const newAccount: Account = {
       ...data,
       id: 'acc_' + Math.random().toString(36).substr(2, 9),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
-
-    if (supabaseClient) {
-      try {
-        const { data: created, error } = await supabaseClient
-          .from('accounts')
-          .insert([newAccount])
-          .select()
-          .single();
-        if (!error && created) return created as Account;
-      } catch (err) {
-        console.warn('[Supabase] Account insert falhou, salvando em memória:', (err as any).message);
-      }
-    }
-
     inMemoryAccounts.unshift(newAccount);
     return newAccount;
   }
 
   static async updateAccount(id: string, updates: Partial<Account>): Promise<Account | null> {
     const timestamp = new Date().toISOString();
-    const safeUpdates = { ...updates };
-    delete (safeUpdates as any).id;
-    delete (safeUpdates as any).created_at;
+    const safeUpdates: any = { ...updates };
+    delete safeUpdates.id;
+    delete safeUpdates.created_at;
 
     if (supabaseClient) {
       try {
+        // Tentativa 1: schema moderno
         const { data, error } = await supabaseClient
           .from('accounts')
           .update({ ...safeUpdates, updated_at: timestamp })
           .eq('id', id)
           .select()
           .single();
-        if (!error && data) return data as Account;
+        if (!error && data) return normalizeAccount(data);
+
+        // Tentativa 2: schema legado
+        const legacyUpdates: any = {};
+        if (updates.name !== undefined) {
+          legacyUpdates.name = updates.name;
+          legacyUpdates.username = updates.name ? updates.name.replace(/^@/, '') : null;
+        }
+        if (updates.page_access_token !== undefined) {
+          legacyUpdates.access_token = updates.page_access_token;
+        }
+        if (updates.instagram_account_id !== undefined) {
+          legacyUpdates.ig_user_id = updates.instagram_account_id;
+        }
+        if (updates.is_active !== undefined) {
+          legacyUpdates.active = Boolean(updates.is_active);
+        }
+
+        const { data: legData, error: legErr } = await supabaseClient
+          .from('accounts')
+          .update(legacyUpdates)
+          .eq('id', id)
+          .select()
+          .single();
+        if (!legErr && legData) return normalizeAccount(legData);
       } catch (err) {
         console.warn('[Supabase] Account update falhou:', (err as any).message);
       }
@@ -220,26 +272,33 @@ export class DatabaseService {
   static async getRules(accountId?: string | null): Promise<CampaignRule[]> {
     if (supabaseClient) {
       try {
-        let query = supabaseClient
+        const { data, error } = await supabaseClient
           .from('campaign_rules')
-          .select('*, account:accounts(id,name,platform)')
+          .select('*')
           .order('created_at', { ascending: false });
 
-        if (accountId !== undefined) {
-          // null significa regras globais; string filtra por conta específica
-          query = accountId === null
-            ? query.is('account_id', null)
-            : query.eq('account_id', accountId);
-        }
+        if (!error && data) {
+          const accs = await this.getAccounts();
+          let rules = data.map((r: any) => ({
+            ...r,
+            account_id: r.account_id ?? null,
+            account: r.account_id ? accs.find(a => a.id === r.account_id) || null : null,
+          })) as CampaignRule[];
 
-        const { data, error } = await query;
-        if (!error && data && data.length > 0) return data as CampaignRule[];
+          if (accountId !== undefined) {
+            rules = rules.filter(r => (r.account_id || null) === (accountId || null));
+          }
+          return rules;
+        }
+        if (error) {
+          console.warn('[Supabase] Falha ao consultar campaign_rules:', error.message);
+        }
       } catch (err) {
         console.warn('[Supabase] Falha ao consultar campaign_rules:', (err as any).message);
       }
     }
     if (accountId !== undefined) {
-      return inMemoryRules.filter(r => r.account_id === accountId);
+      return inMemoryRules.filter(r => (r.account_id || null) === (accountId || null));
     }
     return inMemoryRules;
   }
@@ -250,42 +309,82 @@ export class DatabaseService {
   }
 
   static async createRule(ruleData: Omit<CampaignRule, 'id' | 'created_at' | 'updated_at' | 'account'>): Promise<CampaignRule> {
+    if (supabaseClient) {
+      try {
+        const payload: any = {
+          name: ruleData.name,
+          platform: ruleData.platform || 'instagram',
+          post_id: ruleData.post_id || null,
+          keywords: ruleData.keywords || [],
+          match_type: ruleData.match_type || 'contains',
+          dm_message: ruleData.dm_message,
+          public_reply_enabled: ruleData.public_reply_enabled !== false,
+          public_replies: ruleData.public_replies || [],
+          is_active: ruleData.is_active !== false,
+          delay_seconds: ruleData.delay_seconds || 3,
+        };
+        if (ruleData.account_id) {
+          payload.account_id = ruleData.account_id;
+        }
+
+        const { data, error } = await supabaseClient
+          .from('campaign_rules')
+          .insert([payload])
+          .select()
+          .single();
+        if (!error && data) return data as CampaignRule;
+
+        // Se falhou por causa da coluna account_id, tenta sem ela
+        if (error && payload.account_id) {
+          delete payload.account_id;
+          const { data: legacyData, error: legacyErr } = await supabaseClient
+            .from('campaign_rules')
+            .insert([payload])
+            .select()
+            .single();
+          if (!legacyErr && legacyData) return legacyData as CampaignRule;
+        }
+      } catch (err) {
+        console.warn('[Supabase] Rule insert falhou:', (err as any).message);
+      }
+    }
+
     const newRule: CampaignRule = {
       ...ruleData,
       id: 'rule_' + Math.random().toString(36).substr(2, 9),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
-
-    if (supabaseClient) {
-      try {
-        const { data, error } = await supabaseClient
-          .from('campaign_rules')
-          .insert([newRule])
-          .select()
-          .single();
-        if (!error && data) return data as CampaignRule;
-      } catch (err) {
-        console.warn('[Supabase] Rule insert falhou, salvando em memória:', (err as any).message);
-      }
-    }
-
     inMemoryRules.unshift(newRule);
     return newRule;
   }
 
   static async updateRule(id: string, updates: Partial<CampaignRule>): Promise<CampaignRule | null> {
     const timestamp = new Date().toISOString();
+    const safeUpdates: any = { ...updates };
+    delete safeUpdates.id;
+    delete safeUpdates.created_at;
 
     if (supabaseClient) {
       try {
         const { data, error } = await supabaseClient
           .from('campaign_rules')
-          .update({ ...updates, updated_at: timestamp })
+          .update({ ...safeUpdates, updated_at: timestamp })
           .eq('id', id)
           .select()
           .single();
         if (!error && data) return data as CampaignRule;
+
+        if (error && safeUpdates.account_id !== undefined) {
+          delete safeUpdates.account_id;
+          const { data: legData, error: legErr } = await supabaseClient
+            .from('campaign_rules')
+            .update({ ...safeUpdates, updated_at: timestamp })
+            .eq('id', id)
+            .select()
+            .single();
+          if (!legErr && legData) return legData as CampaignRule;
+        }
       } catch (err) {
         console.warn('[Supabase] Rule update falhou:', (err as any).message);
       }
@@ -293,7 +392,7 @@ export class DatabaseService {
 
     const idx = inMemoryRules.findIndex(r => r.id === id);
     if (idx !== -1) {
-      inMemoryRules[idx] = { ...inMemoryRules[idx], ...updates, updated_at: timestamp };
+      inMemoryRules[idx] = { ...inMemoryRules[idx], ...safeUpdates, updated_at: timestamp };
       return inMemoryRules[idx];
     }
     return null;
