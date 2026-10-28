@@ -2,7 +2,11 @@ import { DatabaseService } from './supabase.js';
 import { RuleEngine } from './rule-engine.js';
 import { MetaApiService } from './meta-api.js';
 import { N8nService } from './n8n.js';
+import { config } from '../config/index.js';
 import { Account, CampaignRule, ParsedCommentEvent, ExecutionLog, SimulationResult } from '../types/index.js';
+
+// Cache em memória para deduplicação instantânea de comentários (anti-loop e anti-duplicidade)
+const processedCommentIds = new Set<string>();
 
 export class WebhookProcessor {
   /**
@@ -20,6 +24,19 @@ export class WebhookProcessor {
             for (const change of entry.changes) {
               if (change.field === 'comments') {
                 const val = change.value;
+
+                // Proteção 1: Ignora comentários postados pela própria conta ou página (anti-loop)
+                const isFromSelf =
+                  val.from?.id &&
+                  (val.from.id === entryPageId ||
+                   val.from.id === config.meta.instagramAccountId ||
+                   val.from.id === config.meta.pageId);
+
+                if (isFromSelf) {
+                  console.log(`[WebhookProcessor] Ignorando comentário postado pela própria conta: @${val.from?.username} (${val.from?.id})`);
+                  continue;
+                }
+
                 events.push({
                   platform: 'instagram',
                   postId: val.media?.id || entryPageId || 'unknown_post',
@@ -42,11 +59,25 @@ export class WebhookProcessor {
             for (const change of entry.changes) {
               if (change.field === 'feed' && change.value.item === 'comment' && change.value.verb === 'add') {
                 const val = change.value;
+
+                // Proteção 1 (Facebook): Ignora comentários postados pela própria página
+                const senderId = val.sender_id || val.from?.id;
+                const isFromSelf =
+                  senderId &&
+                  (senderId === entryPageId ||
+                   senderId === config.meta.pageId ||
+                   senderId === config.meta.instagramAccountId);
+
+                if (isFromSelf) {
+                  console.log(`[WebhookProcessor] Ignorando comentário postado pela própria página Facebook: ${val.sender_name} (${senderId})`);
+                  continue;
+                }
+
                 events.push({
                   platform: 'facebook',
                   postId: val.post_id || entryPageId || 'unknown_post',
                   commentId: val.comment_id,
-                  userId: val.sender_id || val.from?.id || 'unknown_user',
+                  userId: senderId || 'unknown_user',
                   username: val.sender_name || val.from?.name || 'usuario',
                   commentText: val.message || '',
                   timestamp: val.created_time ? Number(val.created_time) * 1000 : Date.now(),
@@ -84,6 +115,79 @@ export class WebhookProcessor {
   ): Promise<SimulationResult> {
     console.log(`[WebhookProcessor] Processando comentário de @${event.username} (${event.platform}): "${event.commentText}"`);
 
+    // 0. Deduplicação em memória (anti-loop / anti-duplicidade)
+    if (processedCommentIds.has(event.commentId)) {
+      console.log(`[WebhookProcessor] Comentário ${event.commentId} já processado em memória recentemente. Ignorando.`);
+      return {
+        matched: false,
+        matchedRule: null,
+        rule: null,
+        preparedDm: null,
+        dmMessage: null,
+        dmSent: false,
+        preparedPublicReply: null,
+        publicReply: null,
+        publicReplySent: false,
+        delaySeconds: 0,
+        n8nDispatched: false,
+        log: {
+          id: `dedup_mem_${Date.now()}`,
+          platform: event.platform,
+          post_id: event.postId,
+          comment_id: event.commentId,
+          user_id: event.userId,
+          username: event.username,
+          comment_text: event.commentText,
+          dm_status: 'skipped',
+          dm_error_message: 'Comentário duplicado (já processado recentemente)',
+          public_reply_status: 'disabled',
+          created_at: new Date().toISOString(),
+        },
+      };
+    }
+
+    // 0.1 Deduplicação no banco de dados
+    if (!isSimulation) {
+      const alreadyInDb = await DatabaseService.isCommentAlreadyProcessed(event.commentId);
+      if (alreadyInDb) {
+        console.log(`[WebhookProcessor] Comentário ${event.commentId} já possui execução registrada no banco. Ignorando.`);
+        processedCommentIds.add(event.commentId);
+        return {
+          matched: false,
+          matchedRule: null,
+          rule: null,
+          preparedDm: null,
+          dmMessage: null,
+          dmSent: false,
+          preparedPublicReply: null,
+          publicReply: null,
+          publicReplySent: false,
+          delaySeconds: 0,
+          n8nDispatched: false,
+          log: {
+            id: `dedup_db_${Date.now()}`,
+            platform: event.platform,
+            post_id: event.postId,
+            comment_id: event.commentId,
+            user_id: event.userId,
+            username: event.username,
+            comment_text: event.commentText,
+            dm_status: 'skipped',
+            dm_error_message: 'Comentário já processado anteriormente no banco',
+            public_reply_status: 'disabled',
+            created_at: new Date().toISOString(),
+          },
+        };
+      }
+    }
+
+    // Marca o comentário como processado em memória
+    processedCommentIds.add(event.commentId);
+    if (processedCommentIds.size > 2000) {
+      const first = processedCommentIds.values().next().value;
+      if (first) processedCommentIds.delete(first);
+    }
+
     // 1. Resolve conta pelo page_id (multi-account)
     const account = event.accountId
       ? await this.resolveAccount(event)
@@ -93,6 +197,44 @@ export class WebhookProcessor {
       console.log(`[WebhookProcessor] Conta identificada: "${account.name}" (${account.id})`);
       // Sobrescreve accountId no evento com o ID interno
       event.accountId = account.id;
+
+      // Proteção 2: Se o comentário foi feito pela própria conta, descarta para evitar loop
+      const cleanAccName = (account.name || '').replace(/^@/, '').toLowerCase().trim();
+      const cleanUsername = (event.username || '').toLowerCase().trim();
+      const isSelf =
+        event.userId === account.instagram_account_id ||
+        event.userId === account.page_id ||
+        (cleanAccName && cleanAccName === cleanUsername);
+
+      if (isSelf) {
+        console.log(`[WebhookProcessor] Comentário de si mesmo ignorado (@${event.username}) para evitar loop.`);
+        return {
+          matched: false,
+          matchedRule: null,
+          rule: null,
+          preparedDm: null,
+          dmMessage: null,
+          dmSent: false,
+          preparedPublicReply: null,
+          publicReply: null,
+          publicReplySent: false,
+          delaySeconds: 0,
+          n8nDispatched: false,
+          log: {
+            id: `self_${Date.now()}`,
+            platform: event.platform,
+            post_id: event.postId,
+            comment_id: event.commentId,
+            user_id: event.userId,
+            username: event.username,
+            comment_text: event.commentText,
+            dm_status: 'skipped',
+            dm_error_message: 'Comentário feito pela própria conta gerenciada',
+            public_reply_status: 'disabled',
+            created_at: new Date().toISOString(),
+          },
+        };
+      }
     }
 
     // 2. Busca regras ativas

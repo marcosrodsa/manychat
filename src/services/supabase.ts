@@ -506,6 +506,28 @@ export class DatabaseService {
     return logs.slice(0, limit);
   }
 
+  static async isCommentAlreadyProcessed(commentId: string): Promise<boolean> {
+    if (!commentId || commentId === 'sim_comment' || commentId.startsWith('sim_')) return false;
+    if (supabaseClient) {
+      try {
+        const { data, error } = await supabaseClient
+          .from('execution_logs')
+          .select('id, dm_status')
+          .eq('comment_id', commentId)
+          .in('dm_status', ['sent', 'simulated'])
+          .limit(1);
+        if (!error && data && data.length > 0) {
+          return true;
+        }
+      } catch (err) {
+        console.warn('[Supabase] Falha ao verificar comentário duplicado:', (err as any).message);
+      }
+    }
+    return inMemoryLogs.some(
+      l => l.comment_id === commentId && (l.dm_status === 'sent' || l.dm_status === 'simulated')
+    );
+  }
+
   static async checkConnection(): Promise<{ connected: boolean; message: string }> {
     if (!supabaseClient) {
       return { connected: false, message: 'Supabase não configurado' };

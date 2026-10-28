@@ -76,6 +76,19 @@ export class RuleEngine {
    * Encontra a melhor regra correspondente entre as ativas
    */
   static findMatchingRule(rules: CampaignRule[], event: ParsedCommentEvent): CampaignRule | null {
+    // Prevenção anti-loop: se o comentário for idêntico a qualquer frase de resposta pública automática, ignora
+    const normalizedComment = this.normalizeText(event.commentText);
+    for (const r of rules) {
+      if (r.public_replies && Array.isArray(r.public_replies)) {
+        for (const pub of r.public_replies) {
+          if (pub && this.normalizeText(pub) === normalizedComment) {
+            console.log(`[RuleEngine] Comentário detectado como resposta automática do próprio bot ("${pub}"). Ignorando para evitar loop.`);
+            return null;
+          }
+        }
+      }
+    }
+
     // Dá prioridade para regras com post_id específico antes de regras globais
     const specificPostRules = rules.filter(r => r.post_id && r.post_id.trim() !== '');
     const globalRules = rules.filter(r => !r.post_id || r.post_id.trim() === '');
