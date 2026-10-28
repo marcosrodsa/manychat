@@ -300,7 +300,7 @@
     .auto-name { font-size: 0.925rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
     .auto-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .auto-meta-item { font-size: 0.75rem; color: var(--text-2); display: flex; align-items: center; gap: 4px; }
-    .auto-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .auto-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
     /* TABLE */
     .table-wrap { overflow-x: auto; }
@@ -1115,6 +1115,10 @@ function renderAccounts() {
           ${acc.notes ? `<div class="text-xs text-2" style="margin-top:6px;font-style:italic;">"${acc.notes}"</div>` : ''}
         </div>
         <div class="auto-actions">
+          <label class="toggle" title="${isAct ? 'Clique para pausar conta' : 'Clique para ativar conta'}">
+            <input type="checkbox" ${isAct ? 'checked' : ''} onchange="toggleAccount('${acc.id}', ${isAct})">
+            <span class="toggle-slider"></span>
+          </label>
           <span class="status-badge ${statusCls}"><div class="dot ${dotCls}"></div>${isAct ? 'Ativa' : 'Pausada'}</span>
           <button class="btn btn-outline btn-sm" title="Testar Token" onclick="testAccount('${acc.id}')">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
@@ -1122,9 +1126,6 @@ function renderAccounts() {
           </button>
           <button class="btn btn-ghost btn-icon sm" title="Editar" onclick="editAccount('${acc.id}')">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-          </button>
-          <button class="btn btn-ghost btn-icon sm" title="${isAct ? 'Pausar' : 'Ativar'}" onclick="toggleAccount('${acc.id}', ${isAct})">
-            ${isAct ? pauseIcon : playIcon}
           </button>
           <button class="btn btn-ghost btn-icon sm" title="Excluir" style="color:var(--danger)" onclick="deleteAccount('${acc.id}')">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
@@ -1330,12 +1331,13 @@ function renderRules() {
         </div>
       </div>
       <div class="auto-actions">
+        <label class="toggle" title="${rule.is_active ? 'Clique para pausar automação' : 'Clique para ativar automação'}">
+          <input type="checkbox" ${rule.is_active ? 'checked' : ''} onchange="toggleRule('${rule.id}', ${rule.is_active})">
+          <span class="toggle-slider"></span>
+        </label>
         <span class="status-badge ${statusCls}"><div class="dot ${dotCls}"></div>${rule.is_active?'Ativa':'Pausada'}</span>
         <button class="btn btn-ghost btn-icon sm" title="Editar" onclick="editRule('${rule.id}')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-        </button>
-        <button class="btn btn-ghost btn-icon sm" title="${rule.is_active?'Pausar':'Ativar'}" onclick="toggleRule('${rule.id}',${rule.is_active})">
-          ${rule.is_active?pauseIcon:playIcon}
         </button>
         <button class="btn btn-ghost btn-icon sm" title="Excluir" style="color:var(--danger)" onclick="deleteRule('${rule.id}')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
