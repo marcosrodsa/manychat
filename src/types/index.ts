@@ -35,6 +35,27 @@ export interface CampaignRule {
   updated_at?: string;
   // join
   account?: Account;
+
+  // Funil de 2 etapas (Quick Reply / Botão de Opt-in + Card Interativo)
+  optin_button_text?: string | null;
+  followup_message?: string | null;
+  card_title?: string | null;
+  card_subtitle?: string | null;
+  card_image_url?: string | null;
+  card_button_text?: string | null;
+  card_button_url?: string | null;
+}
+
+export interface ParsedDirectMessageEvent {
+  platform: PlatformType;
+  senderId: string;
+  recipientId: string;
+  messageId: string;
+  text: string;
+  quickReplyPayload?: string | null;
+  timestamp: number;
+  rawPayload?: any;
+  accountId?: string | null;
 }
 
 export interface ExecutionLog {

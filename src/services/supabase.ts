@@ -322,6 +322,13 @@ export class DatabaseService {
           public_replies: ruleData.public_replies || [],
           is_active: ruleData.is_active !== false,
           delay_seconds: ruleData.delay_seconds || 3,
+          optin_button_text: ruleData.optin_button_text || null,
+          followup_message: ruleData.followup_message || null,
+          card_title: ruleData.card_title || null,
+          card_subtitle: ruleData.card_subtitle || null,
+          card_image_url: ruleData.card_image_url || null,
+          card_button_text: ruleData.card_button_text || null,
+          card_button_url: ruleData.card_button_url || null,
         };
         if (ruleData.account_id) {
           payload.account_id = ruleData.account_id;
@@ -334,15 +341,30 @@ export class DatabaseService {
           .single();
         if (!error && data) return data as CampaignRule;
 
-        // Se falhou por causa da coluna account_id, tenta sem ela
-        if (error && payload.account_id) {
-          delete payload.account_id;
-          const { data: legacyData, error: legacyErr } = await supabaseClient
+        // Se falhou por causa das novas colunas, tenta sem elas
+        if (error) {
+          console.warn('[Supabase] Rule insert falhou, tentando fallback:', error.message);
+          const fallbackPayload: any = {
+            name: ruleData.name,
+            platform: ruleData.platform || 'instagram',
+            post_id: ruleData.post_id || null,
+            keywords: ruleData.keywords || [],
+            match_type: ruleData.match_type || 'contains',
+            dm_message: ruleData.dm_message,
+            public_reply_enabled: ruleData.public_reply_enabled !== false,
+            public_replies: ruleData.public_replies || [],
+            is_active: ruleData.is_active !== false,
+            delay_seconds: ruleData.delay_seconds || 3,
+          };
+          if (ruleData.account_id) {
+            fallbackPayload.account_id = ruleData.account_id;
+          }
+          const { data: fbData, error: fbErr } = await supabaseClient
             .from('campaign_rules')
-            .insert([payload])
+            .insert([fallbackPayload])
             .select()
             .single();
-          if (!legacyErr && legacyData) return legacyData as CampaignRule;
+          if (!fbErr && fbData) return { ...fbData, ...ruleData } as CampaignRule;
         }
       } catch (err) {
         console.warn('[Supabase] Rule insert falhou:', (err as any).message);

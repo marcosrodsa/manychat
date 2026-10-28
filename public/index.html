@@ -879,6 +879,58 @@
         <textarea class="input" id="rule-dm-message" rows="3" placeholder="Olá {username}! 🎉 Aqui está o seu link exclusivo: https://..."></textarea>
         <div class="text-xs text-2 mt-4" style="margin-top:4px;">Placeholder disponível: <code>{username}</code></div>
       </div>
+
+      <!-- FUNIL DE 2 ETAPAS (OPT-IN + CARD INTERATIVO MANYCHAT STYLE) -->
+      <div style="background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.25);border-radius:var(--radius-md);padding:14px;margin-bottom:16px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <div style="font-size:0.875rem;font-weight:700;color:#c7d2fe;display:flex;align-items:center;gap:6px;">
+            <span>🚀 Funil ManyChat (Confirmação 24h & Card Rico)</span>
+          </div>
+          <span class="pill blue" style="font-size:0.68rem;">Recomendado</span>
+        </div>
+        <p class="text-xs text-2" style="margin-bottom:12px;line-height:1.4;">
+          Envia um botão de resposta rápida na 1ª DM. Ao clicar, o seguidor abre a janela de 24h da Meta e recebe o Card Interativo com link direto de compra!
+        </p>
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label class="form-label" style="color:#e0e7ff;">Botão de Confirmação no Direct (Quick Reply)</label>
+          <input class="input" type="text" id="rule-optin-button" placeholder="ex: EU QUERO (deixe vazio para envio direto tradicional)">
+        </div>
+
+        <div id="card-config-area">
+          <div class="form-grid cols-2" style="gap:10px;margin-bottom:10px;">
+            <div class="form-group">
+              <label class="form-label text-xs">Título do Card</label>
+              <input class="input" type="text" id="rule-card-title" placeholder="ex: Farmácia da Natureza para a Longevidade">
+            </div>
+            <div class="form-group">
+              <label class="form-label text-xs">Subtítulo / Domínio</label>
+              <input class="input" type="text" id="rule-card-subtitle" placeholder="ex: wiapy.com">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:10px;">
+            <label class="form-label text-xs">URL da Imagem da Capa (JPG/PNG público)</label>
+            <input class="input" type="text" id="rule-card-image" placeholder="ex: https://seusite.com/imagem-livro.jpg">
+          </div>
+
+          <div class="form-grid cols-2" style="gap:10px;margin-bottom:10px;">
+            <div class="form-group">
+              <label class="form-label text-xs">Texto do Botão de Compra</label>
+              <input class="input" type="text" id="rule-card-btn-text" placeholder="ex: Acessar Livro">
+            </div>
+            <div class="form-group">
+              <label class="form-label text-xs">Link de Destino / Checkout</label>
+              <input class="input" type="text" id="rule-card-btn-url" placeholder="ex: https://pay.wiapy.com/...">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label text-xs">Mensagem de Apoio pós-clique (Follow-up)</label>
+            <textarea class="input" id="rule-followup-message" rows="2" placeholder="Vou te mandar o livro! Só clicar na imagem ou link aqui abaixo 👇&#10;https://pay.wiapy.com/..."></textarea>
+          </div>
+        </div>
+      </div>
       <div class="form-group">
         <label class="toggle-wrap">
           <label class="toggle"><input type="checkbox" id="rule-public-reply-enabled" checked onchange="document.getElementById('public-replies-area').style.display=this.checked?'':'none'"><span class="toggle-slider"></span></label>
@@ -939,7 +991,10 @@ function openModal(name, isEdit = false) {
     keywords = [];
     document.getElementById('modal-rule-title').textContent = 'Nova Automação';
     document.getElementById('edit-rule-id').value = '';
-    ['rule-name','rule-post-id','rule-dm-message','rule-public-replies'].forEach(id => document.getElementById(id).value = '');
+    ['rule-name','rule-post-id','rule-dm-message','rule-public-replies','rule-optin-button','rule-card-title','rule-card-subtitle','rule-card-image','rule-card-btn-text','rule-card-btn-url','rule-followup-message'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
     document.getElementById('rule-delay').value = 3;
     document.getElementById('rule-platform').value = 'instagram';
     document.getElementById('rule-match-type').value = 'contains';
@@ -1258,6 +1313,9 @@ function renderRules() {
     const accTag = accObj
       ? `<span class="auto-meta-item" style="color:#a5b4fc;font-weight:600;">🏢 ${accObj.name}</span>`
       : `<span class="auto-meta-item">🌐 Global</span>`;
+    const optinTag = rule.optin_button_text
+      ? `<span class="pill blue" style="font-size:0.68rem;padding:1px 7px;">🎯 [ ${rule.optin_button_text} ]</span>`
+      : '';
 
     return `<div class="automation-card">
       <div class="auto-icon ${plat}">${plat==='instagram'?'📸':'📘'}</div>
@@ -1266,6 +1324,7 @@ function renderRules() {
         <div class="auto-meta">
           <span class="platform-badge ${plat==='instagram'?'ig':'fb'}">${plat==='instagram'?'Instagram':'Facebook'}</span>
           ${accTag}
+          ${optinTag}
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${kws}${extra}</div>
           <span class="auto-meta-item">${rule.post_id?`📌 Post: ${rule.post_id.substring(0,12)}…`:'🌐 Todos os posts'}</span>
         </div>
@@ -1315,6 +1374,13 @@ async function saveRule() {
     public_replies: repliesRaw ? repliesRaw.split('\n').map(s=>s.trim()).filter(Boolean) : ['Te enviei no Direct! 🚀'],
     delay_seconds: parseInt(document.getElementById('rule-delay').value)||3,
     is_active: document.getElementById('rule-active').checked,
+    optin_button_text: document.getElementById('rule-optin-button').value.trim() || null,
+    card_title: document.getElementById('rule-card-title').value.trim() || null,
+    card_subtitle: document.getElementById('rule-card-subtitle').value.trim() || null,
+    card_image_url: document.getElementById('rule-card-image').value.trim() || null,
+    card_button_text: document.getElementById('rule-card-btn-text').value.trim() || null,
+    card_button_url: document.getElementById('rule-card-btn-url').value.trim() || null,
+    followup_message: document.getElementById('rule-followup-message').value.trim() || null,
   };
   try {
     const ruleId = document.getElementById('edit-rule-id').value;
@@ -1344,6 +1410,16 @@ function editRule(id) {
   document.getElementById('rule-delay').value = rule.delay_seconds||3;
   document.getElementById('rule-active').checked = rule.is_active!==false;
   document.getElementById('public-replies-area').style.display = rule.public_reply_enabled!==false?'':'none';
+
+  // Campos do Funil de 2 Etapas
+  document.getElementById('rule-optin-button').value = rule.optin_button_text || '';
+  document.getElementById('rule-card-title').value = rule.card_title || '';
+  document.getElementById('rule-card-subtitle').value = rule.card_subtitle || '';
+  document.getElementById('rule-card-image').value = rule.card_image_url || '';
+  document.getElementById('rule-card-btn-text').value = rule.card_button_text || '';
+  document.getElementById('rule-card-btn-url').value = rule.card_button_url || '';
+  document.getElementById('rule-followup-message').value = rule.followup_message || '';
+
   renderKwTags();
   openModal('new-rule', true);
 }

@@ -37,6 +37,13 @@ DO $$
 BEGIN
   IF EXISTS (SELECT FROM information_schema.tables WHERE table_name = 'campaign_rules') THEN
     ALTER TABLE campaign_rules ADD COLUMN IF NOT EXISTS account_id UUID REFERENCES accounts(id) ON DELETE CASCADE;
+    ALTER TABLE campaign_rules ADD COLUMN IF NOT EXISTS optin_button_text VARCHAR(100);
+    ALTER TABLE campaign_rules ADD COLUMN IF NOT EXISTS followup_message TEXT;
+    ALTER TABLE campaign_rules ADD COLUMN IF NOT EXISTS card_title VARCHAR(255);
+    ALTER TABLE campaign_rules ADD COLUMN IF NOT EXISTS card_subtitle VARCHAR(255);
+    ALTER TABLE campaign_rules ADD COLUMN IF NOT EXISTS card_image_url TEXT;
+    ALTER TABLE campaign_rules ADD COLUMN IF NOT EXISTS card_button_text VARCHAR(100);
+    ALTER TABLE campaign_rules ADD COLUMN IF NOT EXISTS card_button_url TEXT;
   END IF;
   IF EXISTS (SELECT FROM information_schema.tables WHERE table_name = 'execution_logs') THEN
     ALTER TABLE execution_logs ADD COLUMN IF NOT EXISTS account_id UUID REFERENCES accounts(id) ON DELETE SET NULL;
@@ -57,6 +64,13 @@ CREATE TABLE IF NOT EXISTS campaign_rules (
     public_replies TEXT[] DEFAULT ARRAY['Te enviei uma mensagem no direct! 🚀', 'Dá uma olhada no seu direct 😉', 'Enviado! Confere seu direct ✉️'],
     is_active BOOLEAN DEFAULT true,
     delay_seconds INT DEFAULT 3,
+    optin_button_text VARCHAR(100),
+    followup_message TEXT,
+    card_title VARCHAR(255),
+    card_subtitle VARCHAR(255),
+    card_image_url TEXT,
+    card_button_text VARCHAR(100),
+    card_button_url TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );

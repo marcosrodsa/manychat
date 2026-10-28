@@ -3,7 +3,7 @@ import { RuleEngine } from './rule-engine.js';
 import { MetaApiService } from './meta-api.js';
 import { N8nService } from './n8n.js';
 import { config } from '../config/index.js';
-import { Account, CampaignRule, ParsedCommentEvent, ExecutionLog, SimulationResult } from '../types/index.js';
+import { Account, CampaignRule, ParsedCommentEvent, ParsedDirectMessageEvent, ExecutionLog, SimulationResult } from '../types/index.js';
 
 // Cache em memória para deduplicação instantânea de comentários (anti-loop e anti-duplicidade)
 const processedCommentIds = new Set<string>();
@@ -316,7 +316,8 @@ export class WebhookProcessor {
       }
 
       // Usa account para resolver token correto (ou fallback .env)
-      const dmRes = await MetaApiService.sendPrivateReply(event.platform, event.commentId, dmText, account);
+      const quickReplies = matchedRule.optin_button_text ? [matchedRule.optin_button_text] : null;
+      const dmRes = await MetaApiService.sendPrivateReply(event.platform, event.commentId, dmText, account, quickReplies);
       dmSuccess = dmRes.success;
       dmError = dmRes.error || null;
 
@@ -365,5 +366,167 @@ export class WebhookProcessor {
       n8nDispatched: true,
       log,
     };
+  }
+
+  /**
+   * Extrai mensagens diretas e cliques em botões (Quick Replies) do payload da Meta.
+   */
+  static parseMetaDirectMessages(body: any): ParsedDirectMessageEvent[] {
+    const events: ParsedDirectMessageEvent[] = [];
+
+    try {
+      if ((body.object === 'instagram' || body.object === 'page') && Array.isArray(body.entry)) {
+        for (const entry of body.entry) {
+          const entryPageId = entry.id;
+          if (Array.isArray(entry.messaging)) {
+            for (const item of entry.messaging) {
+              const senderId = item.sender?.id;
+              const recipientId = item.recipient?.id || entryPageId;
+
+              // Ignora mensagens enviadas pela própria página/conta
+              const isSelf =
+                senderId &&
+                (senderId === entryPageId ||
+                 senderId === config.meta.instagramAccountId ||
+                 senderId === config.meta.pageId);
+
+              if (isSelf) {
+                continue;
+              }
+
+              // Verifica se é uma mensagem de texto ou quick reply
+              if (item.message && !item.message.is_echo) {
+                const text = item.message.text || '';
+                const quickReplyPayload = item.message.quick_reply?.payload || null;
+                const messageId = item.message.mid || `mid_${Date.now()}`;
+
+                events.push({
+                  platform: body.object === 'instagram' ? 'instagram' : 'facebook',
+                  senderId,
+                  recipientId,
+                  messageId,
+                  text,
+                  quickReplyPayload,
+                  timestamp: item.timestamp || Date.now(),
+                  rawPayload: item,
+                  accountId: entryPageId || null,
+                });
+              }
+            }
+          }
+        }
+      }
+    } catch (err: any) {
+      console.error('[WebhookProcessor] Erro ao parsear DMs Meta:', err.message);
+    }
+
+    return events;
+  }
+
+  /**
+   * Processa uma mensagem direta ou clique em botão (Quick Reply) no Direct.
+   * Se corresponder a uma regra com fluxo de opt-in (ex: seguidor clicou em [ EU QUERO ]),
+   * envia o Card Interativo e/ou a mensagem com o link de checkout.
+   */
+  static async processDirectMessage(event: ParsedDirectMessageEvent): Promise<void> {
+    console.log(`[WebhookProcessor] Processando DM recebida de ${event.senderId} (${event.platform}): "${event.text}"`);
+
+    // Deduplicação de DM em memória
+    if (processedCommentIds.has(event.messageId)) {
+      console.log(`[WebhookProcessor] DM ${event.messageId} já processada recentemente. Ignorando.`);
+      return;
+    }
+    processedCommentIds.add(event.messageId);
+
+    // 1. Resolve conta
+    const account = event.accountId
+      ? await DatabaseService.resolveAccountByPageId(event.accountId)
+      : null;
+
+    // 2. Busca regras ativas da conta ou globais
+    let rules = await DatabaseService.getActiveRules(event.platform, account?.id ?? null);
+    if (rules.length === 0 && account) {
+      rules = await DatabaseService.getActiveRules(event.platform, null);
+    }
+
+    // 3. Procura regra que tenha optin_button_text correspondente ou palavras-chave
+    const normalizedText = RuleEngine.normalizeText(event.text);
+    let matchedRule: CampaignRule | null = null;
+
+    for (const rule of rules) {
+      if (rule.optin_button_text) {
+        const normOptin = RuleEngine.normalizeText(rule.optin_button_text);
+        if (normOptin === normalizedText || event.quickReplyPayload?.includes(normOptin.toUpperCase())) {
+          matchedRule = rule;
+          break;
+        }
+      }
+    }
+
+    // Se não encontrou por opt-in direto, testa keywords gerais da regra
+    if (!matchedRule) {
+      for (const rule of rules) {
+        if (rule.keywords && rule.keywords.length > 0) {
+          const match = rule.keywords.some(k => RuleEngine.normalizeText(k) === normalizedText || normalizedText.includes(RuleEngine.normalizeText(k)));
+          if (match) {
+            matchedRule = rule;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!matchedRule) {
+      console.log(`[WebhookProcessor] Nenhuma regra correspondente para a DM: "${event.text}"`);
+      return;
+    }
+
+    console.log(`[WebhookProcessor] Regra acionada para DM: "${matchedRule.name}"`);
+
+    // 4. Se tiver Card Interativo configurado, envia o Card
+    if (matchedRule.card_title && (matchedRule.card_button_url || matchedRule.card_image_url)) {
+      console.log(`[WebhookProcessor] Enviando Card Interativo para ${event.senderId}...`);
+      await MetaApiService.sendGenericCard(
+        event.platform,
+        event.senderId,
+        {
+          title: matchedRule.card_title,
+          subtitle: matchedRule.card_subtitle,
+          imageUrl: matchedRule.card_image_url,
+          buttonText: matchedRule.card_button_text,
+          buttonUrl: matchedRule.card_button_url,
+        },
+        account
+      );
+    }
+
+    // 5. Se tiver mensagem de acompanhamento / link, envia o texto
+    if (matchedRule.followup_message) {
+      const followup = matchedRule.followup_message
+        .replace(/{username}/g, '')
+        .trim();
+      console.log(`[WebhookProcessor] Enviando mensagem de follow-up para ${event.senderId}...`);
+      await MetaApiService.sendDirectMessage(
+        event.platform,
+        event.senderId,
+        followup,
+        account
+      );
+    }
+
+    // 6. Registra log
+    await DatabaseService.saveLog({
+      account_id: account?.id ?? null,
+      rule_id: matchedRule.id,
+      platform: event.platform,
+      post_id: 'dm_thread',
+      comment_id: event.messageId,
+      user_id: event.senderId,
+      username: 'direct_user',
+      comment_text: `[DM recebida] ${event.text}`,
+      dm_status: 'sent',
+      dm_error_message: null,
+      public_reply_status: 'disabled',
+    });
   }
 }

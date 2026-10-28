@@ -45,6 +45,15 @@ router.post('/', async (req: Request, res: Response) => {
         await WebhookProcessor.processComment(event);
       }
     }
+
+    // Processa mensagens diretas e cliques em botões (Quick Replies)
+    const dmEvents = WebhookProcessor.parseMetaDirectMessages(body);
+    if (dmEvents.length > 0) {
+      console.log(`[Webhook POST] ${dmEvents.length} evento(s) de DM / botão extraído(s).`);
+      for (const dmEvent of dmEvents) {
+        await WebhookProcessor.processDirectMessage(dmEvent);
+      }
+    }
   } catch (err: any) {
     console.error('[Webhook POST] Erro durante o processamento do evento:', err.message);
   }

@@ -30,6 +30,7 @@ export class MetaApiService {
 
   /**
    * Envia DM privada (Private Reply) respondendo a um comentário.
+   * Suporta botões de Quick Reply interativos (ex: [ EU QUERO ]).
    * Aceita uma conta específica ou usa fallback do .env.
    */
   static async sendPrivateReply(
@@ -37,6 +38,7 @@ export class MetaApiService {
     commentId: string,
     messageText: string,
     account?: Account | null,
+    quickReplies?: string[] | null,
   ): Promise<{ success: boolean; messageId?: string; error?: string }> {
     const { token, accountId } = resolveCredentials(platform, account);
 
@@ -49,13 +51,22 @@ export class MetaApiService {
       };
     }
 
+    const messagePayload: any = { text: messageText };
+    if (quickReplies && quickReplies.length > 0) {
+      messagePayload.quick_replies = quickReplies.map(title => ({
+        content_type: 'text',
+        title: title.slice(0, 20),
+        payload: `BUTTON_${title.toUpperCase().replace(/\s+/g, '_')}`,
+      }));
+    }
+
     try {
       // Tenta primeiro com accountId (padrão Unified Login: /{ig-user-id}/messages)
       const primaryEndpoint = accountId || 'me';
       const url = `${GRAPH_BASE}/${primaryEndpoint}/messages`;
       const response = await axios.post(url, {
         recipient: { comment_id: commentId },
-        message: { text: messageText },
+        message: messagePayload,
       }, {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         timeout: 10000,
@@ -71,7 +82,7 @@ export class MetaApiService {
         const fallbackUrl = `${GRAPH_BASE}/me/messages`;
         const fallbackRes = await axios.post(fallbackUrl, {
           recipient: { comment_id: commentId },
-          message: { text: messageText },
+          message: messagePayload,
         }, {
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
           timeout: 10000,
@@ -86,6 +97,124 @@ export class MetaApiService {
       console.error(`[Meta API] Erro ao enviar DM (${platform}):`, originalError);
       return { success: false, error: originalError };
     }
+  }
+
+  /**
+   * Envia uma mensagem direta de texto padrão para um seguidor (via IGSID / recipient.id).
+   */
+  static async sendDirectMessage(
+    platform: PlatformType,
+    recipientId: string,
+    messageText: string,
+    account?: Account | null,
+  ): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    const { token, accountId } = resolveCredentials(platform, account);
+
+    if (!token) {
+      console.log(`[Meta API: Simulado] DM enviada para ${recipientId}: "${messageText}"`);
+      return { success: true, messageId: `sim_dm_${Date.now()}` };
+    }
+
+    const primaryEndpoint = accountId || 'me';
+    const endpoints = [`${GRAPH_BASE}/${primaryEndpoint}/messages`, `${GRAPH_BASE}/me/messages`];
+
+    for (const url of endpoints) {
+      try {
+        const response = await axios.post(url, {
+          recipient: { id: recipientId },
+          message: { text: messageText },
+        }, {
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          timeout: 10000,
+        });
+
+        const msgId = response.data.message_id || response.data.recipient_id;
+        console.log(`[Meta API] DM direta entregue! ID: ${msgId}`);
+        return { success: true, messageId: msgId };
+      } catch (err: any) {
+        console.warn(`[Meta API] Tentativa em ${url} falhou:`, err.response?.data?.error?.message || err.message);
+      }
+    }
+
+    return { success: false, error: 'Falha ao enviar DM direta' };
+  }
+
+  /**
+   * Envia um Card Interativo (Generic Template) com imagem de capa, título, domínio e botão de checkout.
+   */
+  static async sendGenericCard(
+    platform: PlatformType,
+    recipientId: string,
+    card: {
+      title: string;
+      subtitle?: string | null;
+      imageUrl?: string | null;
+      buttonText?: string | null;
+      buttonUrl?: string | null;
+    },
+    account?: Account | null,
+  ): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    const { token, accountId } = resolveCredentials(platform, account);
+
+    if (!token) {
+      console.log(`[Meta API: Simulado] Card enviado para ${recipientId}: "${card.title}" (${card.buttonUrl})`);
+      return { success: true, messageId: `sim_card_${Date.now()}` };
+    }
+
+    const element: any = {
+      title: (card.title || 'Acesse o conteúdo').slice(0, 80),
+    };
+
+    if (card.subtitle) {
+      element.subtitle = card.subtitle.slice(0, 80);
+    }
+
+    if (card.imageUrl) {
+      element.image_url = card.imageUrl;
+    }
+
+    if (card.buttonUrl) {
+      element.buttons = [
+        {
+          type: 'web_url',
+          url: card.buttonUrl,
+          title: (card.buttonText || 'Acessar').slice(0, 20),
+        },
+      ];
+    }
+
+    const payload = {
+      recipient: { id: recipientId },
+      message: {
+        attachment: {
+          type: 'template',
+          payload: {
+            template_type: 'generic',
+            elements: [element],
+          },
+        },
+      },
+    };
+
+    const primaryEndpoint = accountId || 'me';
+    const endpoints = [`${GRAPH_BASE}/${primaryEndpoint}/messages`, `${GRAPH_BASE}/me/messages`];
+
+    for (const url of endpoints) {
+      try {
+        const response = await axios.post(url, payload, {
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          timeout: 10000,
+        });
+
+        const msgId = response.data.message_id || response.data.recipient_id;
+        console.log(`[Meta API] Card Interativo enviado com sucesso! ID: ${msgId}`);
+        return { success: true, messageId: msgId };
+      } catch (err: any) {
+        console.warn(`[Meta API] Envio do Card em ${url} falhou:`, err.response?.data?.error?.message || err.message);
+      }
+    }
+
+    return { success: false, error: 'Falha ao enviar Card Interativo' };
   }
 
   /**
