@@ -1378,7 +1378,12 @@ function renderLogs() {
   document.getElementById('logs-skip-count').textContent = skip;
   const tbody = document.getElementById('logs-tbody');
   if(!logs.length) { tbody.innerHTML='<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-2);">Nenhum log ainda</td></tr>'; return; }
-  const dmBadge = s=>({sent:'<span class="pill green">✓ Enviada</span>',failed:'<span class="pill red">✗ Falha</span>',skipped:'<span class="pill yellow">⊘ Ignorada</span>'}[s]||`<span class="pill">${s}</span>`);
+  const dmBadge = (s, err) => {
+    if (s === 'sent') return '<span class="pill green">✓ Enviada</span>';
+    if (s === 'failed') return `<span class="pill red" title="${(err || 'Erro no envio').replace(/"/g, '&quot;')}" style="cursor:help;">✗ Falha ℹ️</span>`;
+    if (s === 'skipped') return `<span class="pill yellow" title="${(err || 'Ignorada').replace(/"/g, '&quot;')}" style="cursor:help;">⊘ Ignorada</span>`;
+    return `<span class="pill">${s}</span>`;
+  };
   const pubBadge = s=>({sent:'<span class="pill green">✓</span>',failed:'<span class="pill red">✗</span>',disabled:'<span class="text-xs text-2">—</span>'}[s]||'<span class="text-xs text-2">—</span>');
   tbody.innerHTML = logs.slice(0,100).map(log => {
     const date = new Date(log.created_at);
@@ -1388,7 +1393,7 @@ function renderLogs() {
       <td><span class="platform-badge ${plat==='instagram'?'ig':'fb'}">${plat==='instagram'?'📸 IG':'📘 FB'}</span></td>
       <td class="font-bold text-sm">@${log.username||log.user_id||'?'}</td>
       <td class="text-sm" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">"${log.comment_text||''}"</td>
-      <td>${dmBadge(log.dm_status)}</td>
+      <td>${dmBadge(log.dm_status, log.dm_error_message)}</td>
       <td>${pubBadge(log.public_reply_status)}</td>
       <td class="text-xs text-2">${log.rule_id?log.rule_id.substring(0,8)+'…':'—'}</td>
     </tr>`;

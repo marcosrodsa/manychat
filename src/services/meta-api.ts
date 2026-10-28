@@ -50,7 +50,9 @@ export class MetaApiService {
     }
 
     try {
-      const url = `${GRAPH_BASE}/${accountId}/messages`;
+      // Tenta primeiro com accountId (padrão Unified Login: /{ig-user-id}/messages)
+      const primaryEndpoint = accountId || 'me';
+      const url = `${GRAPH_BASE}/${primaryEndpoint}/messages`;
       const response = await axios.post(url, {
         recipient: { comment_id: commentId },
         message: { text: messageText },
@@ -63,9 +65,26 @@ export class MetaApiService {
       console.log(`[Meta API] DM enviada! ID: ${msgId}`);
       return { success: true, messageId: msgId };
     } catch (err: any) {
-      const errorMsg = err.response?.data?.error?.message || err.message;
-      console.error(`[Meta API] Erro ao enviar DM (${platform}):`, errorMsg);
-      return { success: false, error: errorMsg };
+      const originalError = err.response?.data?.error?.message || err.message;
+      // Fallback: se falhou com accountId, tenta via /me/messages (padrão Page Access Token)
+      try {
+        const fallbackUrl = `${GRAPH_BASE}/me/messages`;
+        const fallbackRes = await axios.post(fallbackUrl, {
+          recipient: { comment_id: commentId },
+          message: { text: messageText },
+        }, {
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          timeout: 10000,
+        });
+        const fMsgId = fallbackRes.data.message_id || fallbackRes.data.recipient_id;
+        console.log(`[Meta API] DM enviada via fallback /me/messages! ID: ${fMsgId}`);
+        return { success: true, messageId: fMsgId };
+      } catch {
+        // Mantém erro original
+      }
+
+      console.error(`[Meta API] Erro ao enviar DM (${platform}):`, originalError);
+      return { success: false, error: originalError };
     }
   }
 
