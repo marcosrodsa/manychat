@@ -32,6 +32,15 @@ app.use('/api/logs', logsRoutes);
 app.use('/api/simulate', simulateRoutes);
 app.use('/api/health', healthRoutes);
 
+// Rotas de conformidade Meta (LGPD / Privacy)
+app.get(['/privacy', '/politica-de-privacidade'], (_req, res) => {
+  res.sendFile(path.join(publicPath, 'privacy.html'));
+});
+
+app.get(['/data-deletion', '/exclusao-de-dados'], (_req, res) => {
+  res.sendFile(path.join(publicPath, 'data-deletion.html'));
+});
+
 // Fallback para SPA
 app.get('*', (_req, res) => {
   res.sendFile(path.join(publicPath, 'index.html'));
