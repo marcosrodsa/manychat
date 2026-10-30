@@ -169,16 +169,21 @@ export class MetaApiService {
       element.subtitle = card.subtitle.slice(0, 80);
     }
 
-    if (card.imageUrl) {
+    if (card.imageUrl && /\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(card.imageUrl)) {
       element.image_url = card.imageUrl;
     }
 
     if (card.buttonUrl) {
+      element.default_action = {
+        type: 'web_url',
+        url: card.buttonUrl,
+      };
+
       element.buttons = [
         {
           type: 'web_url',
           url: card.buttonUrl,
-          title: (card.buttonText || 'Acessar').slice(0, 20),
+          title: (card.buttonText || 'Acessar Livro').slice(0, 20),
         },
       ];
     }

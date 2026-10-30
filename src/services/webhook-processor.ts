@@ -483,18 +483,31 @@ export class WebhookProcessor {
 
     console.log(`[WebhookProcessor] Regra acionada para DM: "${matchedRule.name}"`);
 
-    // 4. Se tiver Card Interativo configurado, envia o Card
-    if (matchedRule.card_title && (matchedRule.card_button_url || matchedRule.card_image_url)) {
-      console.log(`[WebhookProcessor] Enviando Card Interativo para ${event.senderId}...`);
+    // 4. Resolve URL de destino (pode vir de card_button_url ou extraído da followup_message)
+    let buttonUrl = matchedRule.card_button_url;
+    if (!buttonUrl && matchedRule.followup_message) {
+      const match = matchedRule.followup_message.match(/https?:\/\/[^\s]+/i);
+      if (match) {
+        buttonUrl = match[0];
+      }
+    }
+
+    // Se tiver URL de destino ou título de card, envia o Card Interativo com o botão clicável!
+    if (buttonUrl || matchedRule.card_title) {
+      const cardTitle = matchedRule.card_title || matchedRule.name || 'Livro de Receitas';
+      const cardSubtitle = matchedRule.card_subtitle || (buttonUrl && buttonUrl.includes('wiapy.com') ? 'wiapy.com' : 'Clique no botão abaixo');
+      const cardBtnText = matchedRule.card_button_text || 'Acessar Livro';
+
+      console.log(`[WebhookProcessor] Enviando Card Interativo com botão para ${event.senderId}...`);
       await MetaApiService.sendGenericCard(
         event.platform,
         event.senderId,
         {
-          title: matchedRule.card_title,
-          subtitle: matchedRule.card_subtitle,
-          imageUrl: matchedRule.card_image_url,
-          buttonText: matchedRule.card_button_text,
-          buttonUrl: matchedRule.card_button_url,
+          title: cardTitle,
+          subtitle: cardSubtitle,
+          imageUrl: (matchedRule.card_image_url && /\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(matchedRule.card_image_url)) ? matchedRule.card_image_url : null,
+          buttonText: cardBtnText,
+          buttonUrl: buttonUrl || null,
         },
         account
       );

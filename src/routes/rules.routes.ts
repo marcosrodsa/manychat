@@ -31,6 +31,13 @@ router.post('/', async (req: Request, res: Response) => {
       public_replies = [],
       is_active = true,
       delay_seconds = 3,
+      optin_button_text = null,
+      card_title = null,
+      card_subtitle = null,
+      card_image_url = null,
+      card_button_text = null,
+      card_button_url = null,
+      followup_message = null,
     } = req.body;
 
     if (!name || !dm_message) {
@@ -51,6 +58,13 @@ router.post('/', async (req: Request, res: Response) => {
       public_replies: Array.isArray(public_replies) ? public_replies : [],
       is_active,
       delay_seconds: Number(delay_seconds) || 0,
+      optin_button_text: optin_button_text || null,
+      card_title: card_title || null,
+      card_subtitle: card_subtitle || null,
+      card_image_url: card_image_url || null,
+      card_button_text: card_button_text || null,
+      card_button_url: card_button_url || null,
+      followup_message: followup_message || null,
     });
 
     res.status(201).json(newRule);
