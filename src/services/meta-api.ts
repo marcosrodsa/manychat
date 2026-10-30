@@ -30,7 +30,7 @@ export class MetaApiService {
 
   /**
    * Envia DM privada (Private Reply) respondendo a um comentário.
-   * Suporta botões de Quick Reply interativos (ex: [ EU QUERO ]).
+   * Prioriza o Button Template nativo da Meta (botão integrado dentro do balão de mensagem, padrão ManyChat).
    * Aceita uma conta específica ou usa fallback do .env.
    */
   static async sendPrivateReply(
@@ -38,7 +38,7 @@ export class MetaApiService {
     commentId: string,
     messageText: string,
     account?: Account | null,
-    quickReplies?: string[] | null,
+    buttonOption?: string | string[] | null,
   ): Promise<{ success: boolean; messageId?: string; error?: string }> {
     const { token, accountId } = resolveCredentials(platform, account);
 
@@ -51,52 +51,103 @@ export class MetaApiService {
       };
     }
 
-    const messagePayload: any = { text: messageText };
-    if (quickReplies && quickReplies.length > 0) {
-      messagePayload.quick_replies = quickReplies.map(title => ({
-        content_type: 'text',
-        title: title.slice(0, 20),
-        payload: `BUTTON_${title.toUpperCase().replace(/\s+/g, '_')}`,
-      }));
+    const cleanTitle = Array.isArray(buttonOption)
+      ? (buttonOption[0] || '').trim().slice(0, 20)
+      : (buttonOption || '').trim().slice(0, 20);
+
+    const primaryEndpoint = accountId || 'me';
+    const endpoints = [`${GRAPH_BASE}/${primaryEndpoint}/messages`, `${GRAPH_BASE}/me/messages`];
+
+    // 1. Tenta enviar como Button Template nativo da Meta (estilo Print 1 / ManyChat)
+    if (cleanTitle) {
+      const buttonPayload = {
+        recipient: { comment_id: commentId },
+        message: {
+          attachment: {
+            type: 'template',
+            payload: {
+              template_type: 'button',
+              text: messageText,
+              buttons: [
+                {
+                  type: 'postback',
+                  title: cleanTitle,
+                  payload: `BUTTON_${cleanTitle.toUpperCase().replace(/\s+/g, '_')}`,
+                },
+              ],
+            },
+          },
+        },
+      };
+
+      for (const url of endpoints) {
+        try {
+          const res = await axios.post(url, buttonPayload, {
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            timeout: 10000,
+          });
+          const msgId = res.data.message_id || res.data.recipient_id;
+          console.log(`[Meta API] DM com Button Template enviada com sucesso! ID: ${msgId}`);
+          return { success: true, messageId: msgId };
+        } catch (err: any) {
+          console.warn(`[Meta API] Button Template em ${url} falhou:`, err.response?.data?.error?.message || err.message);
+        }
+      }
+
+      // Fallback 2: Tenta enviar como Quick Reply caso Button Template seja recusado
+      const qrPayload = {
+        recipient: { comment_id: commentId },
+        message: {
+          text: messageText,
+          quick_replies: [
+            {
+              content_type: 'text',
+              title: cleanTitle,
+              payload: `BUTTON_${cleanTitle.toUpperCase().replace(/\s+/g, '_')}`,
+            },
+          ],
+        },
+      };
+
+      for (const url of endpoints) {
+        try {
+          const res = await axios.post(url, qrPayload, {
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            timeout: 10000,
+          });
+          const msgId = res.data.message_id || res.data.recipient_id;
+          console.log(`[Meta API] DM com Quick Reply enviada via fallback! ID: ${msgId}`);
+          return { success: true, messageId: msgId };
+        } catch (err: any) {
+          console.warn(`[Meta API] Quick Reply em ${url} falhou:`, err.response?.data?.error?.message || err.message);
+        }
+      }
     }
 
-    try {
-      // Tenta primeiro com accountId (padrão Unified Login: /{ig-user-id}/messages)
-      const primaryEndpoint = accountId || 'me';
-      const url = `${GRAPH_BASE}/${primaryEndpoint}/messages`;
-      const response = await axios.post(url, {
-        recipient: { comment_id: commentId },
-        message: messagePayload,
-      }, {
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        timeout: 10000,
-      });
+    // Fallback 3: Mensagem de texto simples
+    const textPayload = {
+      recipient: { comment_id: commentId },
+      message: { text: messageText },
+    };
 
-      const msgId = response.data.message_id || response.data.recipient_id;
-      console.log(`[Meta API] DM enviada! ID: ${msgId}`);
-      return { success: true, messageId: msgId };
-    } catch (err: any) {
-      const originalError = err.response?.data?.error?.message || err.message;
-      // Fallback: se falhou com accountId, tenta via /me/messages (padrão Page Access Token)
+    let lastError = 'Falha ao enviar DM privada';
+    for (const url of endpoints) {
       try {
-        const fallbackUrl = `${GRAPH_BASE}/me/messages`;
-        const fallbackRes = await axios.post(fallbackUrl, {
-          recipient: { comment_id: commentId },
-          message: messagePayload,
-        }, {
+        const res = await axios.post(url, textPayload, {
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
           timeout: 10000,
         });
-        const fMsgId = fallbackRes.data.message_id || fallbackRes.data.recipient_id;
-        console.log(`[Meta API] DM enviada via fallback /me/messages! ID: ${fMsgId}`);
-        return { success: true, messageId: fMsgId };
-      } catch {
-        // Mantém erro original
+        const msgId = res.data.message_id || res.data.recipient_id;
+        console.log(`[Meta API] DM de texto enviada! ID: ${msgId}`);
+        return { success: true, messageId: msgId };
+      } catch (err: any) {
+        lastError = err.response?.data?.error?.message || err.message;
+        console.warn(`[Meta API] DM de texto em ${url} falhou:`, lastError);
       }
-
-      console.error(`[Meta API] Erro ao enviar DM (${platform}):`, originalError);
-      return { success: false, error: originalError };
     }
+
+    console.error(`[Meta API] Erro ao enviar DM (${platform}):`, lastError);
+    return { success: false, error: lastError };
   }
 
   /**

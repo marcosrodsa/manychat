@@ -316,8 +316,8 @@ export class WebhookProcessor {
       }
 
       // Usa account para resolver token correto (ou fallback .env)
-      const quickReplies = matchedRule.optin_button_text ? [matchedRule.optin_button_text] : null;
-      const dmRes = await MetaApiService.sendPrivateReply(event.platform, event.commentId, dmText, account, quickReplies);
+      const buttonOption = matchedRule.optin_button_text || null;
+      const dmRes = await MetaApiService.sendPrivateReply(event.platform, event.commentId, dmText, account, buttonOption);
       dmSuccess = dmRes.success;
       dmError = dmRes.error || null;
 
@@ -394,8 +394,26 @@ export class WebhookProcessor {
                 continue;
               }
 
-              // Verifica se é uma mensagem de texto ou quick reply
-              if (item.message && !item.message.is_echo) {
+              // 1. Clique em botão de postback (Button Template nativo Meta)
+              if (item.postback) {
+                const text = item.postback.title || item.postback.payload || '';
+                const postbackPayload = item.postback.payload || null;
+                const messageId = item.postback.mid || `mid_pb_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+
+                events.push({
+                  platform: body.object === 'instagram' ? 'instagram' : 'facebook',
+                  senderId,
+                  recipientId,
+                  messageId,
+                  text,
+                  quickReplyPayload: postbackPayload,
+                  timestamp: item.timestamp || Date.now(),
+                  rawPayload: item,
+                  accountId: entryPageId || null,
+                });
+              }
+              // 2. Mensagem de texto normal ou Quick Reply
+              else if (item.message && !item.message.is_echo) {
                 const text = item.message.text || '';
                 const quickReplyPayload = item.message.quick_reply?.payload || null;
                 const messageId = item.message.mid || `mid_${Date.now()}`;
@@ -483,46 +501,31 @@ export class WebhookProcessor {
 
     console.log(`[WebhookProcessor] Regra acionada para DM: "${matchedRule.name}"`);
 
-    // 4. Resolve URL de destino (pode vir de card_button_url ou extraído da followup_message)
-    let buttonUrl = matchedRule.card_button_url;
-    if (!buttonUrl && matchedRule.followup_message) {
-      const match = matchedRule.followup_message.match(/https?:\/\/[^\s]+/i);
-      if (match) {
-        buttonUrl = match[0];
-      }
-    }
-
-    // Se tiver URL de destino ou título de card, envia o Card Interativo com o botão clicável!
-    if (buttonUrl || matchedRule.card_title) {
-      const cardTitle = matchedRule.card_title || matchedRule.name || 'Livro de Receitas';
-      const cardSubtitle = matchedRule.card_subtitle || (buttonUrl && buttonUrl.includes('wiapy.com') ? 'wiapy.com' : 'Clique no botão abaixo');
-      const cardBtnText = matchedRule.card_button_text || 'Acessar Livro';
-
-      console.log(`[WebhookProcessor] Enviando Card Interativo com botão para ${event.senderId}...`);
-      await MetaApiService.sendGenericCard(
-        event.platform,
-        event.senderId,
-        {
-          title: cardTitle,
-          subtitle: cardSubtitle,
-          imageUrl: (matchedRule.card_image_url && /\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(matchedRule.card_image_url)) ? matchedRule.card_image_url : null,
-          buttonText: cardBtnText,
-          buttonUrl: buttonUrl || null,
-        },
-        account
-      );
-    }
-
-    // 5. Se tiver mensagem de acompanhamento / link, envia o texto
+    // 4. Se tiver mensagem de acompanhamento com link (estilo Print 1 / ManyChat), envia o texto diretamente
     if (matchedRule.followup_message) {
       const followup = matchedRule.followup_message
         .replace(/{username}/g, '')
         .trim();
-      console.log(`[WebhookProcessor] Enviando mensagem de follow-up para ${event.senderId}...`);
+      console.log(`[WebhookProcessor] Enviando mensagem de follow-up com link para ${event.senderId}...`);
       await MetaApiService.sendDirectMessage(
         event.platform,
         event.senderId,
         followup,
+        account
+      );
+    } else if (matchedRule.card_title && (matchedRule.card_button_url || matchedRule.card_image_url)) {
+      // Fallback caso o usuário tenha configurado explicitamente um Card Interativo no painel
+      console.log(`[WebhookProcessor] Enviando Card Interativo para ${event.senderId}...`);
+      await MetaApiService.sendGenericCard(
+        event.platform,
+        event.senderId,
+        {
+          title: matchedRule.card_title,
+          subtitle: matchedRule.card_subtitle,
+          imageUrl: (matchedRule.card_image_url && /\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(matchedRule.card_image_url)) ? matchedRule.card_image_url : null,
+          buttonText: matchedRule.card_button_text || 'Acessar',
+          buttonUrl: matchedRule.card_button_url,
+        },
         account
       );
     }
