@@ -58,8 +58,39 @@ export class MetaApiService {
     const primaryEndpoint = accountId || 'me';
     const endpoints = [`${GRAPH_BASE}/${primaryEndpoint}/messages`, `${GRAPH_BASE}/me/messages`];
 
-    // 1. Tenta enviar como Button Template nativo da Meta (estilo Print 1 / ManyChat)
+    // 1. Envia como Quick Reply (padrão oficial ManyChat para comment-to-DM no Instagram)
+    // Na Graph API da Meta, respostas privadas a comentários (Private Reply) SÓ disparam
+    // webhooks de retorno quando o usuário clica em Quick Replies (content_type: 'text').
     if (cleanTitle) {
+      const qrPayload = {
+        recipient: { comment_id: commentId },
+        message: {
+          text: messageText,
+          quick_replies: [
+            {
+              content_type: 'text',
+              title: cleanTitle,
+              payload: `BUTTON_${cleanTitle.toUpperCase().replace(/\s+/g, '_')}`,
+            },
+          ],
+        },
+      };
+
+      for (const url of endpoints) {
+        try {
+          const res = await axios.post(url, qrPayload, {
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            timeout: 10000,
+          });
+          const msgId = res.data.message_id || res.data.recipient_id;
+          console.log(`[Meta API] DM com Quick Reply [ ${cleanTitle} ] enviada com sucesso! ID: ${msgId}`);
+          return { success: true, messageId: msgId };
+        } catch (err: any) {
+          console.warn(`[Meta API] Quick Reply em ${url} falhou:`, err.response?.data?.error?.message || err.message);
+        }
+      }
+
+      // Fallback 2: Tenta Button Template caso Quick Reply falhe
       const buttonPayload = {
         recipient: { comment_id: commentId },
         message: {
@@ -87,39 +118,10 @@ export class MetaApiService {
             timeout: 10000,
           });
           const msgId = res.data.message_id || res.data.recipient_id;
-          console.log(`[Meta API] DM com Button Template enviada com sucesso! ID: ${msgId}`);
+          console.log(`[Meta API] DM com Button Template enviada via fallback! ID: ${msgId}`);
           return { success: true, messageId: msgId };
         } catch (err: any) {
           console.warn(`[Meta API] Button Template em ${url} falhou:`, err.response?.data?.error?.message || err.message);
-        }
-      }
-
-      // Fallback 2: Tenta enviar como Quick Reply caso Button Template seja recusado
-      const qrPayload = {
-        recipient: { comment_id: commentId },
-        message: {
-          text: messageText,
-          quick_replies: [
-            {
-              content_type: 'text',
-              title: cleanTitle,
-              payload: `BUTTON_${cleanTitle.toUpperCase().replace(/\s+/g, '_')}`,
-            },
-          ],
-        },
-      };
-
-      for (const url of endpoints) {
-        try {
-          const res = await axios.post(url, qrPayload, {
-            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            timeout: 10000,
-          });
-          const msgId = res.data.message_id || res.data.recipient_id;
-          console.log(`[Meta API] DM com Quick Reply enviada via fallback! ID: ${msgId}`);
-          return { success: true, messageId: msgId };
-        } catch (err: any) {
-          console.warn(`[Meta API] Quick Reply em ${url} falhou:`, err.response?.data?.error?.message || err.message);
         }
       }
     }
