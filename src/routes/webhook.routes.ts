@@ -35,6 +35,8 @@ router.post('/', async (req: Request, res: Response) => {
   res.status(200).send('EVENT_RECEIVED');
 
   try {
+    console.log(`[Webhook POST] Payload recebido (${body?.object || 'desconhecido'}):`, JSON.stringify(body).slice(0, 500));
+
     const events = WebhookProcessor.parseMetaPayload(body);
 
     if (events.length > 0) {
@@ -46,7 +48,7 @@ router.post('/', async (req: Request, res: Response) => {
       }
     }
 
-    // Processa mensagens diretas e cliques em botões (Quick Replies)
+    // Processa mensagens diretas e cliques em botões (Quick Replies e Postbacks)
     const dmEvents = WebhookProcessor.parseMetaDirectMessages(body);
     if (dmEvents.length > 0) {
       console.log(`[Webhook POST] ${dmEvents.length} evento(s) de DM / botão extraído(s).`);

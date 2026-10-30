@@ -101,3 +101,16 @@ test('RuleEngine - Substituição de templates {username}', () => {
   const formatted = RuleEngine.formatDmMessage('Olá @{username}! Aqui está seu link.', event);
   assert.equal(formatted, 'Olá @carlos_souza! Aqui está seu link.');
 });
+
+test('RuleEngine - Correspondência de botão optin e postback payload', () => {
+  const optinButtonText = 'EU QUERO';
+  const normOptin = RuleEngine.normalizeText(optinButtonText);
+
+  // Payload gerado pela Meta: BUTTON_EU_QUERO
+  const postbackPayload = 'BUTTON_EU_QUERO';
+  const cleanPayload = postbackPayload.replace(/^BUTTON_/i, '').replace(/_/g, ' ').trim();
+  const normalizedPayload = RuleEngine.normalizeText(cleanPayload);
+
+  assert.equal(normalizedPayload, 'eu quero');
+  assert.equal(normalizedPayload, normOptin);
+});
