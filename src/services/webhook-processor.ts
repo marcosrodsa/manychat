@@ -466,7 +466,26 @@ export class WebhookProcessor {
       ? await DatabaseService.resolveAccountByPageId(event.accountId)
       : null;
 
-    // 2. Busca regras ativas da conta ou globais
+    // 2. Busca histórico recente do usuário para herdar contexto (username real, regra anterior, post)
+    const previousLog = await DatabaseService.findLatestLogByUserId(event.senderId);
+    let resolvedUsername = (previousLog?.username && previousLog.username !== 'direct_user')
+      ? previousLog.username
+      : null;
+
+    if (!resolvedUsername) {
+      const profile = await MetaApiService.getUserProfile(event.senderId, account);
+      if (profile?.username) {
+        resolvedUsername = profile.username;
+      }
+    }
+
+    if (!resolvedUsername) {
+      resolvedUsername = `lead_${event.senderId.slice(-6)}`;
+    }
+
+    console.log(`[WebhookProcessor] Usuário resolvido para DM: @${resolvedUsername} (senderId: ${event.senderId})`);
+
+    // 3. Busca regras ativas da conta ou globais
     let rules = await DatabaseService.getActiveRules(event.platform, account?.id ?? null);
     if (rules.length === 0 && account) {
       rules = await DatabaseService.getActiveRules(event.platform, null);
@@ -534,12 +553,21 @@ export class WebhookProcessor {
       }
     }
 
+    // D) Fallback contextual: herda a regra do comentário anterior do lead
+    if (!matchedRule && previousLog?.rule_id) {
+      const parentRule = rules.find(r => r.id === previousLog.rule_id);
+      if (parentRule && (parentRule.followup_message || parentRule.optin_button_text)) {
+        matchedRule = parentRule;
+        console.log(`[WebhookProcessor] Regra herdada do comentário anterior do lead: "${matchedRule.name}"`);
+      }
+    }
+
     if (!matchedRule) {
       console.log(`[WebhookProcessor] Nenhuma regra correspondente para a DM: "${event.text}"`);
       return;
     }
 
-    console.log(`[WebhookProcessor] Regra acionada para DM: "${matchedRule.name}"`);
+    console.log(`[WebhookProcessor] Regra acionada para DM de @${resolvedUsername}: "${matchedRule.name}"`);
 
     let dmSuccess = false;
     let dmErrorMsg: string | null = null;
@@ -547,9 +575,9 @@ export class WebhookProcessor {
     // 4. Se tiver mensagem de acompanhamento com link (estilo Print 1 / ManyChat), envia o texto diretamente
     if (matchedRule.followup_message) {
       const followup = matchedRule.followup_message
-        .replace(/{username}/g, '')
+        .replace(/{username}/g, resolvedUsername)
         .trim();
-      console.log(`[WebhookProcessor] Enviando mensagem de follow-up com link para ${event.senderId}...`);
+      console.log(`[WebhookProcessor] Enviando mensagem de follow-up com link para @${resolvedUsername} (${event.senderId})...`);
       const res = await MetaApiService.sendDirectMessage(
         event.platform,
         event.senderId,
@@ -560,7 +588,7 @@ export class WebhookProcessor {
       dmErrorMsg = res.error || null;
     } else if (matchedRule.card_title && (matchedRule.card_button_url || matchedRule.card_image_url)) {
       // Fallback caso o usuário tenha configurado explicitamente um Card Interativo no painel
-      console.log(`[WebhookProcessor] Enviando Card Interativo para ${event.senderId}...`);
+      console.log(`[WebhookProcessor] Enviando Card Interativo para @${resolvedUsername} (${event.senderId})...`);
       const res = await MetaApiService.sendGenericCard(
         event.platform,
         event.senderId,
@@ -577,15 +605,15 @@ export class WebhookProcessor {
       dmErrorMsg = res.error || null;
     }
 
-    // 5. Registra log de execução no banco de dados
+    // 5. Registra log de execução no banco de dados com usuário real
     await DatabaseService.saveLog({
-      account_id: account?.id ?? null,
+      account_id: account?.id ?? previousLog?.account_id ?? null,
       rule_id: matchedRule.id,
       platform: event.platform,
       post_id: 'dm_thread',
       comment_id: event.messageId,
       user_id: event.senderId,
-      username: 'direct_user',
+      username: resolvedUsername,
       comment_text: `[DM recebida] ${event.text}`,
       dm_status: dmSuccess ? 'sent' : 'failed',
       dm_error_message: dmErrorMsg,

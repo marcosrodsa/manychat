@@ -528,6 +528,43 @@ export class DatabaseService {
     return logs.slice(0, limit);
   }
 
+  /**
+   * Busca o registro mais recente de um usuário pelo seu ID (IGSID/Meta ID) para herdar contexto (username, regra, post).
+   */
+  static async findLatestLogByUserId(userId: string): Promise<ExecutionLog | null> {
+    if (!userId) return null;
+    if (supabaseClient) {
+      try {
+        const { data, error } = await supabaseClient
+          .from('execution_logs')
+          .select('*')
+          .eq('user_id', userId)
+          .neq('username', 'direct_user')
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if (!error && data && data.length > 0) {
+          return data[0] as ExecutionLog;
+        }
+      } catch (err: any) {
+        console.warn('[Supabase] Falha ao buscar log anterior por user_id:', err.message);
+      }
+    }
+
+    const found = inMemoryLogs.find(
+      l => l.user_id === userId && l.username && l.username !== 'direct_user'
+    );
+    return found || null;
+  }
+
+  /**
+   * Retorna o username real de um usuário pelo seu user_id se já registrado em logs anteriores.
+   */
+  static async findLatestUsernameByUserId(userId: string): Promise<string | null> {
+    const log = await DatabaseService.findLatestLogByUserId(userId);
+    return log?.username || null;
+  }
+
   static async isCommentAlreadyProcessed(commentId: string): Promise<boolean> {
     if (!commentId || commentId === 'sim_comment' || commentId.startsWith('sim_')) return false;
     if (supabaseClient) {

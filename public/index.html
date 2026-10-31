@@ -350,6 +350,73 @@
     .chat-bubble.comment-reply { background: var(--success-dim); border: 1px solid rgba(16,185,129,0.2); border-bottom-left-radius: 4px; color: #a7f3d0; }
     .chat-ts { font-size: 0.65rem; color: var(--text-3); text-align: center; }
 
+    /* FUNNEL & CHAINED LOGS STYLES */
+    .badge-step1 {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: rgba(99,102,241,0.15); color: #a5b4fc;
+      border: 1px solid rgba(99,102,241,0.3); border-radius: 4px;
+      padding: 2px 7px; font-size: 0.7rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.03em;
+    }
+    .badge-step2 {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: rgba(16,185,129,0.18); color: #34d399;
+      border: 1px solid rgba(16,185,129,0.35); border-radius: 4px;
+      padding: 2px 7px; font-size: 0.7rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.03em;
+    }
+    .log-row-step2 {
+      background: rgba(16,185,129,0.03);
+    }
+    .log-row-step2 td:first-child {
+      border-left: 3px solid #10b981;
+    }
+    .lead-thread-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 18px 20px; margin-bottom: 14px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    .lead-thread-card:hover {
+      border-color: rgba(99,102,241,0.3);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    .lead-thread-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 14px; padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .lead-user-info {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .lead-avatar-circle {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: linear-gradient(135deg, #e1306c, #f77737);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem; font-weight: bold; color: white;
+    }
+    .lead-timeline {
+      display: flex; flex-direction: column; gap: 12px; position: relative;
+      padding-left: 20px;
+    }
+    .lead-timeline::before {
+      content: ''; position: absolute; left: 7px; top: 8px; bottom: 8px;
+      width: 2px; background: rgba(255,255,255,0.1);
+    }
+    .timeline-node {
+      position: relative; display: flex; flex-direction: column; gap: 4px;
+    }
+    .timeline-node::before {
+      content: ''; position: absolute; left: -17px; top: 6px;
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--text-3);
+    }
+    .timeline-node.step1::before {
+      background: #818cf8; box-shadow: 0 0 8px rgba(99,102,241,0.6);
+    }
+    .timeline-node.step2::before {
+      background: #34d399; box-shadow: 0 0 8px rgba(16,185,129,0.7);
+    }
+
     /* SETTINGS */
     .settings-nav { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
     .settings-tab { padding: 9px 16px; font-size: 0.85rem; font-weight: 600; color: var(--text-2); cursor: pointer; transition: all var(--transition); border-bottom: 2px solid transparent; margin-bottom: -1px; }
@@ -643,23 +710,63 @@
     <!-- LOGS -->
     <div class="page" id="page-logs">
       <div class="section-header">
-        <div><div class="page-heading">Logs de Execução</div><div class="page-sub">Histórico de comentários processados e DMs enviadas</div></div>
+        <div>
+          <div class="page-heading">Logs de Execução & Funil</div>
+          <div class="page-sub">Histórico em tempo real de comentários, cliques em botões e entrega de links</div>
+        </div>
         <button class="btn btn-outline btn-sm" onclick="loadLogs()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-.49-9.82"/></svg>
           Atualizar
         </button>
       </div>
-      <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
-        <div class="pill green">✓ Enviados: <strong id="logs-sent-count">0</strong></div>
-        <div class="pill red">✗ Falhas: <strong id="logs-fail-count">0</strong></div>
-        <div class="pill yellow">⊘ Ignorados: <strong id="logs-skip-count">0</strong></div>
+
+      <!-- Funnel Conversion Metrics Cards -->
+      <div class="grid-4 mb-16" style="margin-bottom:20px;">
+        <div class="stat-card" style="padding:14px 18px;border-left:3px solid #6366f1;">
+          <div class="stat-label">💬 Comentários (Passo 1)</div>
+          <div class="stat-value" id="funnel-step1-count" style="font-size:1.45rem;">—</div>
+          <div class="stat-footer text-xs">Gatilhos recebidos nos posts</div>
+        </div>
+        <div class="stat-card" style="padding:14px 18px;border-left:3px solid #10b981;">
+          <div class="stat-label">🎯 Cliques no Botão (Passo 2)</div>
+          <div class="stat-value" id="funnel-step2-count" style="font-size:1.45rem;color:#34d399;">—</div>
+          <div class="stat-footer text-xs">Opt-ins confirmados [EU QUERO]</div>
+        </div>
+        <div class="stat-card" style="padding:14px 18px;border-left:3px solid #f59e0b;">
+          <div class="stat-label">📈 Conversão do Funil</div>
+          <div class="stat-value" id="funnel-conv-rate" style="font-size:1.45rem;color:#fbbf24;">—</div>
+          <div class="stat-footer text-xs">Leads que avançaram para o Passo 2</div>
+        </div>
+        <div class="stat-card" style="padding:14px 18px;border-left:3px solid #38bdf8;">
+          <div class="stat-label">✉️ Total DMs Entregues</div>
+          <div class="stat-value" id="funnel-total-sent" style="font-size:1.45rem;color:#38bdf8;">—</div>
+          <div class="stat-footer text-xs" id="funnel-fail-info">0 falhas</div>
+        </div>
       </div>
-      <div class="card" style="padding:0;overflow:hidden;">
+
+      <!-- Filter Controls & View Modes -->
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-primary" id="btn-mode-chrono" onclick="setLogViewMode('chrono')">📋 Lista Cronológica</button>
+          <button class="btn btn-sm btn-outline" id="btn-mode-threads" onclick="setLogViewMode('threads')">🔗 Funil Encadeado por Lead</button>
+          <span style="border-left:1px solid var(--border);height:20px;margin:0 4px;"></span>
+          <button class="btn btn-sm btn-ghost" id="btn-filter-all" onclick="setLogFilter('all')">Todos</button>
+          <button class="btn btn-sm btn-ghost" id="btn-filter-step1" onclick="setLogFilter('step1')">💬 Passo 1</button>
+          <button class="btn btn-sm btn-ghost" id="btn-filter-step2" onclick="setLogFilter('step2')">🎯 Passo 2</button>
+        </div>
+        <div class="search-box" style="min-width:240px;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" opacity="0.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="logs-search" placeholder="Buscar por @usuário..." oninput="renderLogs()">
+        </div>
+      </div>
+
+      <!-- Table View (Chronological) -->
+      <div id="logs-table-container" class="card" style="padding:0;overflow:hidden;">
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Data/Hora</th><th>Plataforma</th><th>Usuário</th><th>Comentário</th><th>DM</th><th>Pública</th><th>Regra</th>
+                <th>Data/Hora</th><th>Plataforma</th><th>Usuário</th><th>Etapa & Ação</th><th>DM Enviada</th><th>Pública</th><th>Regra</th>
               </tr>
             </thead>
             <tbody id="logs-tbody">
@@ -668,6 +775,9 @@
           </table>
         </div>
       </div>
+
+      <!-- Threads View (Lead Journeys) -->
+      <div id="logs-threads-container" style="display:none;"></div>
     </div>
 
     <!-- SETTINGS -->
@@ -1444,38 +1554,259 @@ async function deleteRule(id) {
 }
 
 /* LOGS */
-async function loadLogs() {
-  try { logs = (await apiFetch('/api/logs'))||[]; } catch { logs=[]; }
+let logViewMode = 'chrono'; // 'chrono' | 'threads'
+let logFilter = 'all';      // 'all' | 'step1' | 'step2'
+
+function setLogViewMode(mode) {
+  logViewMode = mode;
+  document.getElementById('btn-mode-chrono').className = mode === 'chrono' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
+  document.getElementById('btn-mode-threads').className = mode === 'threads' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
+  document.getElementById('logs-table-container').style.display = mode === 'chrono' ? '' : 'none';
+  document.getElementById('logs-threads-container').style.display = mode === 'threads' ? '' : 'none';
   renderLogs();
 }
+
+function setLogFilter(f) {
+  logFilter = f;
+  ['all', 'step1', 'step2'].forEach(k => {
+    const el = document.getElementById('btn-filter-' + k);
+    if (el) el.className = k === f ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-ghost';
+  });
+  renderLogs();
+}
+
+async function loadLogs() {
+  try { logs = (await apiFetch('/api/logs')) || []; } catch { logs = []; }
+  renderLogs();
+}
+
 function renderLogs() {
-  let sent=0,fail=0,skip=0;
-  logs.forEach(l => { if(l.dm_status==='sent') sent++; else if(l.dm_status==='failed') fail++; else skip++; });
-  document.getElementById('logs-sent-count').textContent = sent;
-  document.getElementById('logs-fail-count').textContent = fail;
-  document.getElementById('logs-skip-count').textContent = skip;
-  const tbody = document.getElementById('logs-tbody');
-  if(!logs.length) { tbody.innerHTML='<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-2);">Nenhum log ainda</td></tr>'; return; }
-  const dmBadge = (s, err) => {
-    if (s === 'sent') return '<span class="pill green">✓ Enviada</span>';
+  const isStep2 = l => l.post_id === 'dm_thread' || (l.comment_text || '').startsWith('[DM recebida]');
+
+  let step1Count = 0, step2Count = 0, totalSent = 0, totalFail = 0, totalSkip = 0;
+  logs.forEach(l => {
+    if (isStep2(l)) step2Count++;
+    else step1Count++;
+
+    if (l.dm_status === 'sent') totalSent++;
+    else if (l.dm_status === 'failed') totalFail++;
+    else totalSkip++;
+  });
+
+  const step1El = document.getElementById('funnel-step1-count');
+  if (step1El) step1El.textContent = step1Count;
+  const step2El = document.getElementById('funnel-step2-count');
+  if (step2El) step2El.textContent = step2Count;
+  const convRateEl = document.getElementById('funnel-conv-rate');
+  if (convRateEl) {
+    const rate = step1Count > 0 ? Math.round((step2Count / step1Count) * 100) : (step2Count > 0 ? 100 : 0);
+    convRateEl.textContent = `${rate}%`;
+  }
+  const sentEl = document.getElementById('funnel-total-sent');
+  if (sentEl) sentEl.textContent = totalSent;
+  const failEl = document.getElementById('funnel-fail-info');
+  if (failEl) failEl.textContent = totalFail > 0 ? `${totalFail} falha(s) de envio` : `100% sucesso na entrega`;
+
+  // Filtro de busca textual
+  const search = (document.getElementById('logs-search')?.value || '').toLowerCase().trim();
+
+  const filteredLogs = logs.filter(l => {
+    const s2 = isStep2(l);
+    if (logFilter === 'step1' && s2) return false;
+    if (logFilter === 'step2' && !s2) return false;
+    if (!search) return true;
+    const user = (l.username || '').toLowerCase();
+    const comment = (l.comment_text || '').toLowerCase();
+    const userId = (l.user_id || '').toLowerCase();
+    return user.includes(search) || comment.includes(search) || userId.includes(search);
+  });
+
+  const dmBadge = (s, err, isOptin) => {
+    if (s === 'sent') {
+      return isOptin
+        ? '<span class="pill blue" style="background:rgba(56,189,248,0.15);color:#38bdf8;border:1px solid rgba(56,189,248,0.3);">✓ Link Entregue</span>'
+        : '<span class="pill green">✓ DM 1 (Opt-in)</span>';
+    }
     if (s === 'failed') return `<span class="pill red" title="${(err || 'Erro no envio').replace(/"/g, '&quot;')}" style="cursor:help;">✗ Falha ℹ️</span>`;
     if (s === 'skipped') return `<span class="pill yellow" title="${(err || 'Ignorada').replace(/"/g, '&quot;')}" style="cursor:help;">⊘ Ignorada</span>`;
     return `<span class="pill">${s}</span>`;
   };
-  const pubBadge = s=>({sent:'<span class="pill green">✓</span>',failed:'<span class="pill red">✗</span>',disabled:'<span class="text-xs text-2">—</span>'}[s]||'<span class="text-xs text-2">—</span>');
-  tbody.innerHTML = logs.slice(0,100).map(log => {
-    const date = new Date(log.created_at);
-    const plat = log.platform||'instagram';
-    return `<tr>
-      <td class="text-xs text-2 font-mono">${isNaN(date)?'—':date.toLocaleString('pt-BR')}</td>
-      <td><span class="platform-badge ${plat==='instagram'?'ig':'fb'}">${plat==='instagram'?'📸 IG':'📘 FB'}</span></td>
-      <td class="font-bold text-sm">@${log.username||log.user_id||'?'}</td>
-      <td class="text-sm" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">"${log.comment_text||''}"</td>
-      <td>${dmBadge(log.dm_status, log.dm_error_message)}</td>
-      <td>${pubBadge(log.public_reply_status)}</td>
-      <td class="text-xs text-2">${log.rule_id?log.rule_id.substring(0,8)+'…':'—'}</td>
-    </tr>`;
-  }).join('');
+  const pubBadge = s => ({
+    sent: '<span class="pill green" title="Comentário respondido publicamente">✓ Respondido</span>',
+    failed: '<span class="pill red">✗</span>',
+    disabled: '<span class="text-xs text-2">—</span>'
+  }[s] || '<span class="text-xs text-2">—</span>');
+
+  // 1. RENDER MODO CRONOLÓGICO (TABELA)
+  const tbody = document.getElementById('logs-tbody');
+  if (tbody) {
+    if (!filteredLogs.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-2);">${search ? 'Nenhum log encontrado para a busca' : 'Nenhum log registrado ainda'}</td></tr>`;
+    } else {
+      tbody.innerHTML = filteredLogs.slice(0, 150).map(log => {
+        const date = new Date(log.created_at);
+        const plat = log.platform || 'instagram';
+        const s2 = isStep2(log);
+        const cleanUser = log.username && log.username !== 'direct_user' ? log.username : (log.user_id || 'lead');
+
+        const stepBadge = s2
+          ? `<span class="badge-step2">🎯 Passo 2</span>`
+          : `<span class="badge-step1">💬 Passo 1</span>`;
+
+        const actionText = s2
+          ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+               <span style="font-weight:700;color:#34d399;">↳ Clicou em [ EU QUERO ]</span>
+               <span class="text-xs text-2">(Disparou link de checkout)</span>
+             </div>`
+          : `<span class="text-sm font-semibold" title="${(log.comment_text || '').replace(/"/g, '&quot;')}">"${log.comment_text || ''}"</span>`;
+
+        return `<tr class="${s2 ? 'log-row-step2' : ''}">
+          <td class="text-xs text-2 font-mono" style="white-space:nowrap;">${isNaN(date) ? '—' : date.toLocaleString('pt-BR')}</td>
+          <td><span class="platform-badge ${plat === 'instagram' ? 'ig' : 'fb'}">${plat === 'instagram' ? '📸 IG' : '📘 FB'}</span></td>
+          <td class="font-bold text-sm" style="white-space:nowrap;">
+            <a href="https://instagram.com/${cleanUser}" target="_blank" rel="noopener" style="color:#f9a8d4;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+              <span>@${cleanUser}</span>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" opacity="0.6"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+          </td>
+          <td style="min-width:240px;">
+            <div style="display:flex;flex-direction:column;gap:3px;">
+              ${stepBadge}
+              ${actionText}
+            </div>
+          </td>
+          <td>${dmBadge(log.dm_status, log.dm_error_message, s2)}</td>
+          <td>${pubBadge(log.public_reply_status)}</td>
+          <td class="text-xs text-2">${log.rule_id ? log.rule_id.substring(0, 8) + '…' : '—'}</td>
+        </tr>`;
+      }).join('');
+    }
+  }
+
+  // 2. RENDER MODO ENCADEADO (THREADS POR LEAD)
+  const threadsContainer = document.getElementById('logs-threads-container');
+  if (threadsContainer) {
+    const groups = {};
+    logs.forEach(l => {
+      const userKey = l.username && l.username !== 'direct_user' ? l.username : (l.user_id || 'desconhecido');
+      if (!groups[userKey]) {
+        groups[userKey] = {
+          user: userKey,
+          userId: l.user_id,
+          platform: l.platform,
+          events: [],
+        };
+      }
+      groups[userKey].events.push(l);
+    });
+
+    const userKeys = Object.keys(groups).filter(u => {
+      if (!search) return true;
+      const group = groups[u];
+      return u.toLowerCase().includes(search) ||
+        group.events.some(e => (e.comment_text || '').toLowerCase().includes(search));
+    });
+
+    userKeys.sort((a, b) => {
+      const tA = new Date(groups[a].events[0]?.created_at).getTime() || 0;
+      const tB = new Date(groups[b].events[0]?.created_at).getTime() || 0;
+      return tB - tA;
+    });
+
+    if (!userKeys.length) {
+      threadsContainer.innerHTML = `<div class="empty-state" style="padding:40px;"><div class="empty-state-icon">🔗</div><h3>Nenhum funil encontrado</h3><p>Quando seguidores comentarem e clicarem nos botões, as jornadas aparecerão encadeadas aqui.</p></div>`;
+      return;
+    }
+
+    threadsContainer.innerHTML = userKeys.map(k => {
+      const group = groups[k];
+      const sortedEvents = [...group.events].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      const hasStep1 = sortedEvents.some(e => !isStep2(e));
+      const hasStep2 = sortedEvents.some(e => isStep2(e));
+      const isComplete = hasStep1 && hasStep2;
+
+      let statusBadge = '<span class="pill green" style="background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(16,185,129,0.35);">🎉 Funil Completo (Link Entregue)</span>';
+      if (hasStep1 && !hasStep2) {
+        statusBadge = '<span class="pill yellow" style="background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.3);">⏳ Aguardando clique [EU QUERO]</span>';
+      } else if (!hasStep1 && hasStep2) {
+        statusBadge = '<span class="pill blue" style="background:rgba(56,189,248,0.15);color:#38bdf8;border:1px solid rgba(56,189,248,0.3);">🎯 Opt-in Direto</span>';
+      }
+
+      let convTimeStr = '';
+      if (isComplete) {
+        const firstStep1 = sortedEvents.find(e => !isStep2(e));
+        const firstStep2 = sortedEvents.find(e => isStep2(e));
+        if (firstStep1 && firstStep2) {
+          const diffMs = new Date(firstStep2.created_at).getTime() - new Date(firstStep1.created_at).getTime();
+          if (diffMs > 0) {
+            const sec = Math.round(diffMs / 1000);
+            if (sec < 60) convTimeStr = `⚡ Converteu em ${sec}s`;
+            else if (sec < 3600) convTimeStr = `⚡ Converteu em ${Math.round(sec / 60)} min`;
+            else convTimeStr = `⚡ Converteu em ${Math.round(sec / 3600)}h`;
+          }
+        }
+      }
+
+      const timelineHtml = sortedEvents.map(evt => {
+        const s2 = isStep2(evt);
+        const dt = new Date(evt.created_at);
+        const timeStr = isNaN(dt) ? '' : dt.toLocaleTimeString('pt-BR');
+
+        if (s2) {
+          return `
+            <div class="timeline-node step2">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="badge-step2">🎯 Passo 2</span>
+                  <strong style="color:#34d399;font-size:0.875rem;">Clicou no Botão [ EU QUERO ]</strong>
+                </div>
+                <span class="text-xs text-2 font-mono">${timeStr}</span>
+              </div>
+              <div class="text-xs text-2" style="margin-top:2px;">
+                ✉️ Direct com Link & Botão entregue com sucesso! (${evt.dm_status === 'sent' ? '✓ Enviada' : '✗ Erro'})
+              </div>
+            </div>`;
+        } else {
+          return `
+            <div class="timeline-node step1">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="badge-step1">💬 Passo 1</span>
+                  <strong style="font-size:0.875rem;">Comentou: "${evt.comment_text || ''}"</strong>
+                </div>
+                <span class="text-xs text-2 font-mono">${timeStr}</span>
+              </div>
+              <div class="text-xs text-2" style="margin-top:2px;">
+                ✉️ DM 1 com botão [ EU QUERO ] enviada · ${evt.public_reply_status === 'sent' ? '✓ Comentário respondido publicamente' : 'Sem resposta pública'}
+              </div>
+            </div>`;
+        }
+      }).join('');
+
+      return `
+        <div class="lead-thread-card">
+          <div class="lead-thread-header">
+            <div class="lead-user-info">
+              <div class="lead-avatar-circle">@</div>
+              <div>
+                <a href="https://instagram.com/${group.user}" target="_blank" rel="noopener" style="font-size:1rem;font-weight:700;color:var(--text);text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+                  @${group.user}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" opacity="0.6"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </a>
+                <div class="text-xs text-2">ID: ${group.userId || '—'} · ${group.events.length} evento(s)</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${convTimeStr ? `<span class="pill purple" style="background:rgba(168,85,247,0.15);color:#c084fc;border:1px solid rgba(168,85,247,0.3);">${convTimeStr}</span>` : ''}
+              ${statusBadge}
+            </div>
+          </div>
+          <div class="lead-timeline">
+            ${timelineHtml}
+          </div>
+        </div>`;
+    }).join('');
+  }
 }
 
 /* DASHBOARD */
@@ -1489,15 +1820,24 @@ async function loadDashboard() {
   const actEl = document.getElementById('dashboard-activity');
   const recent = logs.slice(0,5);
   if(!recent.length) { actEl.innerHTML='<div class="empty-state" style="padding:24px 0"><div class="empty-state-icon">📭</div><p>Nenhum evento ainda</p></div>'; return; }
+  const isStep2 = l => l.post_id === 'dm_thread' || (l.comment_text || '').startsWith('[DM recebida]');
   actEl.innerHTML = recent.map((log,i) => {
     const color = log.dm_status==='sent'?'var(--success)':log.dm_status==='failed'?'var(--danger)':'var(--warning)';
     const date = new Date(log.created_at);
     const ts = isNaN(date)?'':date.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    const s2 = isStep2(log);
+    const cleanUser = log.username && log.username !== 'direct_user' ? log.username : (log.user_id || 'usuário');
+    const title = s2
+      ? `@${cleanUser} clicou em [ EU QUERO ] (Passo 2)`
+      : `@${cleanUser} comentou "${(log.comment_text||'').substring(0,40)}"`;
+    const sub = s2
+      ? `Link do livro entregue · ${ts}`
+      : `DM 1 enviada · ${ts}`;
     return `<div class="activity-item">
       <div style="padding-top:6px;flex-shrink:0;"><div style="width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;"></div></div>
       <div class="activity-content">
-        <div class="activity-title">@${log.username||log.user_id||'usuário'} comentou "${(log.comment_text||'').substring(0,40)}"</div>
-        <div class="activity-sub">DM ${log.dm_status==='sent'?'enviada ✓':log.dm_status==='failed'?'falhou ✗':'ignorada'} · ${ts}</div>
+        <div class="activity-title">${title}</div>
+        <div class="activity-sub">${sub}</div>
       </div>
     </div>`;
   }).join('');

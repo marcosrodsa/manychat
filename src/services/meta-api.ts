@@ -367,4 +367,28 @@ export class MetaApiService {
       return { valid: false, error: err.response?.data?.error?.message || err.message };
     }
   }
+
+  /**
+   * Tenta obter o perfil público (username, name) de um seguidor do Instagram a partir de seu IGSID.
+   */
+  static async getUserProfile(
+    userId: string,
+    account?: Account | null
+  ): Promise<{ username?: string; name?: string } | null> {
+    const { token } = resolveCredentials('instagram', account);
+    if (!token || !userId) return null;
+
+    try {
+      const response = await axios.get(`${GRAPH_BASE}/${userId}?fields=name,username`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 5000,
+      });
+      return {
+        username: response.data.username || response.data.name || null,
+        name: response.data.name || null,
+      };
+    } catch {
+      return null;
+    }
+  }
 }
