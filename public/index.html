@@ -460,9 +460,246 @@
     .activity-sub { font-size: 0.75rem; color: var(--text-2); }
     .mb-16 { margin-bottom: 16px; } .mt-16 { margin-top: 16px; } .mt-4 { margin-top: 4px; }
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===================== RESPONSIVE STYLES ===================== */
+    .sidebar-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(4px); z-index: 45; display: none;
+      opacity: 0; transition: opacity var(--transition);
+    }
+    .sidebar-backdrop.active { display: block; opacity: 1; }
+
+    .mobile-toggle, .mobile-close-sidebar {
+      display: none;
+    }
+
+    @media (max-width: 1024px) {
+      .grid-4 { grid-template-columns: repeat(2, 1fr) !important; gap: 12px; }
+      .grid-2 { grid-template-columns: 1fr !important; gap: 14px; }
+    }
+
+    @media (max-width: 768px) {
+      body {
+        position: relative;
+        overflow-x: hidden;
+      }
+      
+      .mobile-toggle {
+        display: inline-flex;
+      }
+      .mobile-close-sidebar {
+        display: inline-flex;
+      }
+      
+      #sidebar {
+        position: fixed;
+        top: 0; bottom: 0; left: 0;
+        width: 275px; max-width: 85vw;
+        height: 100vh;
+        z-index: 50;
+        transform: translateX(-100%);
+        transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 4px 0 24px rgba(0,0,0,0.7);
+      }
+      #sidebar.open {
+        transform: translateX(0);
+      }
+      
+      #app-main {
+        width: 100%;
+        min-width: 0;
+      }
+      
+      .topbar {
+        padding: 0 14px;
+      }
+      .topbar-actions .btn-sm .btn-text {
+        display: none;
+      }
+      .topbar-actions .status-label {
+        display: none;
+      }
+      
+      .page-content {
+        padding: 16px 12px;
+      }
+      .page-heading {
+        font-size: 1.25rem;
+      }
+      .page-sub {
+        font-size: 0.8rem;
+        margin-bottom: 16px;
+      }
+      
+      .stat-card {
+        padding: 14px 16px;
+      }
+      .stat-value {
+        font-size: 1.45rem !important;
+      }
+      
+      .section-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .section-header > div:last-child {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-start;
+      }
+      
+      .search-box {
+        width: 100%;
+      }
+      .search-box input {
+        width: 100% !important;
+        flex: 1;
+      }
+      
+      .header-action-group {
+        width: 100%;
+        display: flex;
+        gap: 8px;
+      }
+      .header-action-group .search-box {
+        flex: 1;
+        min-width: 0;
+      }
+      
+      .automation-card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 14px;
+      }
+      .auto-info {
+        width: 100%;
+        min-width: 0;
+      }
+      .auto-meta {
+        gap: 6px;
+      }
+      .auto-actions {
+        width: 100%;
+        justify-content: flex-end;
+        border-top: 1px solid rgba(255,255,255,0.06);
+        padding-top: 10px;
+      }
+      
+      .logs-controls-bar {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+      }
+      .logs-btn-group {
+        width: 100%;
+        overflow-x: auto;
+        white-space: nowrap;
+        padding-bottom: 4px;
+        -webkit-overflow-scrolling: touch;
+        display: flex;
+        gap: 6px;
+      }
+      .logs-search-box {
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+      .hide-mobile {
+        display: none !important;
+      }
+      
+      .table-wrap {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        width: 100%;
+        border-radius: var(--radius-lg);
+      }
+      table {
+        min-width: 650px;
+      }
+      
+      .lead-thread-card {
+        padding: 14px 12px;
+      }
+      .lead-thread-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      .lead-thread-header > div:last-child {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      
+      .lead-timeline {
+        padding-left: 14px;
+      }
+      .lead-timeline::before {
+        left: 4px;
+      }
+      .timeline-node::before {
+        left: -14px;
+      }
+      
+      .settings-nav {
+        overflow-x: auto;
+        white-space: nowrap;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 4px;
+      }
+      
+      .modal-overlay {
+        padding: 8px;
+        align-items: flex-end;
+      }
+      .modal {
+        max-width: 100%;
+        max-height: 94vh;
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+      }
+      .modal-header {
+        padding: 14px 16px;
+      }
+      .modal-body {
+        padding: 16px 14px;
+        gap: 12px;
+      }
+      .modal-footer {
+        padding: 12px 14px;
+      }
+      .form-grid.cols-2 {
+        grid-template-columns: 1fr;
+      }
+      
+      .toast-container {
+        left: 12px; right: 12px; bottom: 16px;
+        align-items: center;
+      }
+      .toast {
+        max-width: 100%;
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .grid-4 {
+        grid-template-columns: 1fr !important;
+      }
+    }
   </style>
 </head>
 <body>
+
+<!-- BACKDROP MOBILE -->
+<div id="sidebar-backdrop" class="sidebar-backdrop" onclick="toggleMobileSidebar(false)"></div>
 
 <!-- SIDEBAR -->
 <aside id="sidebar">
@@ -471,6 +708,9 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M7 7l10 5-10 5V7z" fill="white"/></svg>
     </div>
     <div class="logo-text">Auto<span>DM</span></div>
+    <button class="btn btn-ghost btn-icon sm mobile-close-sidebar" onclick="toggleMobileSidebar(false)" aria-label="Fechar menu" style="margin-left:auto;" type="button">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
   </div>
 
   <div class="sidebar-section-label">Principal</div>
@@ -521,17 +761,20 @@
 <!-- MAIN -->
 <div id="app-main">
   <div class="topbar">
-    <div class="inline-flex">
+    <div class="inline-flex" style="gap:8px;">
+      <button class="btn btn-ghost btn-icon sm mobile-toggle" id="menu-toggle-btn" onclick="toggleMobileSidebar()" aria-label="Abrir menu" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
       <span class="topbar-title" id="topbar-title">Dashboard</span>
     </div>
     <div class="topbar-actions">
       <div class="inline-flex text-xs text-2">
         <div class="dot gray" id="api-dot"></div>
-        <span id="api-status-text">Verificando...</span>
+        <span id="api-status-text" class="status-label">Verificando...</span>
       </div>
       <button class="btn btn-primary btn-sm" onclick="openModal('new-rule')">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        Nova Automação
+        <span class="btn-text">Nova Automação</span>
       </button>
     </div>
   </div>
@@ -620,7 +863,7 @@
     <div class="page" id="page-automations">
       <div class="section-header">
         <div><div class="page-heading">Automações</div><div class="page-sub">Gerencie suas regras de Comment-to-DM</div></div>
-        <div style="display:flex;gap:10px;align-items:center;">
+        <div class="header-action-group" style="display:flex;gap:10px;align-items:center;">
           <div class="search-box">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" opacity="0.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input type="text" id="rules-search" placeholder="Buscar automação..." oninput="renderRules()">
@@ -745,16 +988,16 @@
       </div>
 
       <!-- Filter Controls & View Modes -->
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+      <div class="logs-controls-bar" style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+        <div class="logs-btn-group" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button class="btn btn-sm btn-primary" id="btn-mode-chrono" onclick="setLogViewMode('chrono')">📋 Lista Cronológica</button>
           <button class="btn btn-sm btn-outline" id="btn-mode-threads" onclick="setLogViewMode('threads')">🔗 Funil Encadeado por Lead</button>
-          <span style="border-left:1px solid var(--border);height:20px;margin:0 4px;"></span>
+          <span style="border-left:1px solid var(--border);height:20px;margin:0 4px;" class="hide-mobile"></span>
           <button class="btn btn-sm btn-ghost" id="btn-filter-all" onclick="setLogFilter('all')">Todos</button>
           <button class="btn btn-sm btn-ghost" id="btn-filter-step1" onclick="setLogFilter('step1')">💬 Passo 1</button>
           <button class="btn btn-sm btn-ghost" id="btn-filter-step2" onclick="setLogFilter('step2')">🎯 Passo 2</button>
         </div>
-        <div class="search-box" style="min-width:240px;">
+        <div class="search-box logs-search-box" style="min-width:240px;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" opacity="0.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="text" id="logs-search" placeholder="Buscar por @usuário..." oninput="renderLogs()">
         </div>
@@ -1080,6 +1323,19 @@
 const API = '';
 let rules = [], logs = [], accounts = [], currentPage = 'dashboard', keywords = [], ruleFilter = 'all';
 
+/* MOBILE SIDEBAR */
+function toggleMobileSidebar(open) {
+  const sidebar = document.getElementById('sidebar');
+  const backdrop = document.getElementById('sidebar-backdrop');
+  if (!sidebar) return;
+  const willOpen = open !== undefined ? open : !sidebar.classList.contains('open');
+  sidebar.classList.toggle('open', willOpen);
+  if (backdrop) backdrop.classList.toggle('active', willOpen);
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') toggleMobileSidebar(false);
+});
+
 /* NAV */
 function navigate(page) {
   document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.page === page));
@@ -1092,6 +1348,10 @@ function navigate(page) {
   if (page === 'logs') loadLogs();
   if (page === 'simulator') populateSimRules();
   if (page === 'dashboard') loadDashboard();
+
+  if (window.innerWidth <= 768) {
+    toggleMobileSidebar(false);
+  }
 }
 document.querySelectorAll('.nav-item[data-page]').forEach(el => el.addEventListener('click', () => navigate(el.dataset.page)));
 
