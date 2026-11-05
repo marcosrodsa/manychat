@@ -58,11 +58,43 @@ export class MetaApiService {
     const primaryEndpoint = accountId || 'me';
     const endpoints = [`${GRAPH_BASE}/${primaryEndpoint}/messages`, `${GRAPH_BASE}/me/messages`];
 
-    // 1. Envia como Quick Reply (padrão oficial para Comment-to-DM no Instagram)
-    // CRÍTICO: Na Graph API do Instagram, respostas privadas a comentários (recipient: comment_id)
-    // SÓ disparam webhooks de retorno quando usam Quick Replies (content_type: 'text').
-    // Button Templates postback são silenciados pela Meta em respostas a comentários.
     if (cleanTitle) {
+      // 1. Prioriza o Button Template nativo da Meta (estilo ManyChat: botão fixo dentro do balão de mensagem)
+      const buttonPayload = {
+        recipient: { comment_id: commentId },
+        message: {
+          attachment: {
+            type: 'template',
+            payload: {
+              template_type: 'button',
+              text: messageText,
+              buttons: [
+                {
+                  type: 'postback',
+                  title: cleanTitle,
+                  payload: `BUTTON_${cleanTitle.toUpperCase().replace(/\s+/g, '_')}`,
+                },
+              ],
+            },
+          },
+        },
+      };
+
+      for (const url of endpoints) {
+        try {
+          const res = await axios.post(url, buttonPayload, {
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            timeout: 10000,
+          });
+          const msgId = res.data.message_id || res.data.recipient_id;
+          console.log(`[Meta API] DM com Button Template [ ${cleanTitle} ] enviada com sucesso! ID: ${msgId}`);
+          return { success: true, messageId: msgId };
+        } catch (err: any) {
+          console.warn(`[Meta API] Button Template em ${url} falhou:`, err.response?.data?.error?.message || err.message);
+        }
+      }
+
+      // 2. Fallback de alta disponibilidade: Quick Reply (caso o Button Template seja recusado)
       const qrPayload = {
         recipient: { comment_id: commentId },
         message: {
@@ -84,7 +116,7 @@ export class MetaApiService {
             timeout: 10000,
           });
           const msgId = res.data.message_id || res.data.recipient_id;
-          console.log(`[Meta API] DM com Quick Reply [ ${cleanTitle} ] enviada com sucesso! ID: ${msgId}`);
+          console.log(`[Meta API] DM com Quick Reply [ ${cleanTitle} ] enviada como fallback! ID: ${msgId}`);
           return { success: true, messageId: msgId };
         } catch (err: any) {
           console.warn(`[Meta API] Quick Reply em ${url} falhou:`, err.response?.data?.error?.message || err.message);
