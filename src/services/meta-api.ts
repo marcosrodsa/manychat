@@ -161,6 +161,7 @@ export class MetaApiService {
     recipientId: string,
     messageText: string,
     account?: Account | null,
+    buttonTitle?: string | null,
   ): Promise<{ success: boolean; messageId?: string; error?: string }> {
     const { token, accountId } = resolveCredentials(platform, account);
 
@@ -235,7 +236,7 @@ export class MetaApiService {
                   {
                     type: 'web_url',
                     url: extractedUrl,
-                    title: 'Acessar Livro',
+                    title: (buttonTitle || 'Acessar Livro').trim().slice(0, 20),
                   },
                 ],
               },

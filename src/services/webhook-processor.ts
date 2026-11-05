@@ -572,34 +572,57 @@ export class WebhookProcessor {
     let dmSuccess = false;
     let dmErrorMsg: string | null = null;
 
-    // 4. Se tiver mensagem de acompanhamento com link (estilo Print 1 / ManyChat), envia o texto diretamente
-    if (matchedRule.followup_message) {
-      const followup = matchedRule.followup_message
-        .replace(/{username}/g, resolvedUsername)
-        .trim();
-      console.log(`[WebhookProcessor] Enviando mensagem de follow-up com link para @${resolvedUsername} (${event.senderId})...`);
-      const res = await MetaApiService.sendDirectMessage(
-        event.platform,
-        event.senderId,
-        followup,
-        account
-      );
-      dmSuccess = res.success;
-      dmErrorMsg = res.error || null;
-    } else if (matchedRule.card_title && (matchedRule.card_button_url || matchedRule.card_image_url)) {
-      // Fallback caso o usuário tenha configurado explicitamente um Card Interativo no painel
+    // 4. Determina se envia Card Rico (Generic Template com imagem) ou Mensagem com Botão de Link
+    const hasCardConfig = Boolean(
+      matchedRule.card_title &&
+      (matchedRule.card_button_url || matchedRule.card_image_url || matchedRule.followup_message?.match(/https?:\/\/[^\s]+/))
+    );
+
+    if (hasCardConfig) {
+      // Se configurou Card Rico (com foto de capa do livro):
+      if (matchedRule.followup_message) {
+        const followupIntro = matchedRule.followup_message
+          .replace(/{username}/g, resolvedUsername)
+          .replace(/https?:\/\/[^\s]+/g, '')
+          .trim();
+        if (followupIntro) {
+          await MetaApiService.sendDirectMessage(
+            event.platform,
+            event.senderId,
+            followupIntro,
+            account
+          );
+        }
+      }
+
       console.log(`[WebhookProcessor] Enviando Card Interativo para @${resolvedUsername} (${event.senderId})...`);
+      const extractedUrl = matchedRule.card_button_url || matchedRule.followup_message?.match(/https?:\/\/[^\s]+/)?.[0] || 'https://pay.wiapy.com';
       const res = await MetaApiService.sendGenericCard(
         event.platform,
         event.senderId,
         {
-          title: matchedRule.card_title,
+          title: matchedRule.card_title!,
           subtitle: matchedRule.card_subtitle,
           imageUrl: (matchedRule.card_image_url && /\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(matchedRule.card_image_url)) ? matchedRule.card_image_url : null,
-          buttonText: matchedRule.card_button_text || 'Acessar',
-          buttonUrl: matchedRule.card_button_url,
+          buttonText: matchedRule.card_button_text || 'Acessar Livro',
+          buttonUrl: extractedUrl,
         },
         account
+      );
+      dmSuccess = res.success;
+      dmErrorMsg = res.error || null;
+    } else if (matchedRule.followup_message) {
+      // Envia mensagem com o botão de link direto (web_url)
+      const followup = matchedRule.followup_message
+        .replace(/{username}/g, resolvedUsername)
+        .trim();
+      console.log(`[WebhookProcessor] Enviando mensagem de follow-up com botão de link para @${resolvedUsername} (${event.senderId})...`);
+      const res = await MetaApiService.sendDirectMessage(
+        event.platform,
+        event.senderId,
+        followup,
+        account,
+        matchedRule.card_button_text
       );
       dmSuccess = res.success;
       dmErrorMsg = res.error || null;
