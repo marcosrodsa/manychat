@@ -2,6 +2,17 @@
 
 Todas as alterações notáveis deste projeto serão documentadas neste arquivo.
 
+## [2.1.0] - 2026-11-05 (Suporte Multiplataforma "Ambas" & Duplicação de Regras)
+
+### ✨ Novas Funcionalidades
+- **Plataforma "🌐 Ambas" (Instagram & Facebook):**
+  - Permite que uma mesma regra de campanha atenda simultaneamente comentários e DMs no **Instagram** e no **Facebook Messenger**.
+  - Badge visual dedicado no dashboard (`🌐 Ambas (IG + FB)`).
+  - Atualização do `RuleEngine` e `DatabaseService` para correspondência transparente em qualquer uma das duas plataformas.
+- **Botão "Copiar / Duplicar Automação":**
+  - Novo botão de ação em cada card de regra no painel web com 1 clique.
+  - Pré-carrega todos os campos (palavras-chave, DMs, respostas públicas, botões e cards) com sufixo `(Cópia)` para criação ágil de novas campanhas.
+
 ## [2.0.0] - 2026-11-04 (Release de Produção - Funil Completo)
 
 ### ✨ Principais Funcionalidades Adicionadas
@@ -24,3 +35,4 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo.
   - Docker Compose com build multi-stage e restart automatizado.
   - Banco de dados Supabase para persistência de regras de campanha, contas e logs de execução.
   - Webhooks n8n para automações externas.
+

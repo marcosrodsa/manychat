@@ -18,8 +18,8 @@ export class RuleEngine {
   static isMatch(rule: CampaignRule, event: ParsedCommentEvent): boolean {
     if (!rule.is_active) return false;
 
-    // Filtro de plataforma
-    if (rule.platform && rule.platform !== event.platform) {
+    // Filtro de plataforma (aceita 'both' ou 'all' para ambas as redes)
+    if (rule.platform && rule.platform !== 'both' && rule.platform !== 'all' && rule.platform !== event.platform) {
       return false;
     }
 

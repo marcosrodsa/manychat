@@ -271,6 +271,7 @@
     }
     .platform-badge.ig { background: rgba(225,48,108,0.12); color: #f9a8d4; border: 1px solid rgba(225,48,108,0.25); }
     .platform-badge.fb { background: rgba(24,119,242,0.12); color: #93c5fd; border: 1px solid rgba(24,119,242,0.25); }
+    .platform-badge.both { background: rgba(139,92,246,0.15); color: #c4b5fd; border: 1px solid rgba(139,92,246,0.3); }
     .status-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
     .status-badge.active  { background: var(--success-dim); color: #34d399; border: 1px solid rgba(16,185,129,0.25); }
     .status-badge.paused  { background: var(--warning-dim); color: #fbbf24; border: 1px solid rgba(245,158,11,0.25); }
@@ -296,6 +297,7 @@
     }
     .auto-icon.ig { background: linear-gradient(135deg, rgba(225,48,108,0.2), rgba(247,119,55,0.15)); }
     .auto-icon.fb { background: rgba(24,119,242,0.15); }
+    .auto-icon.both { background: linear-gradient(135deg, rgba(139,92,246,0.25), rgba(225,48,108,0.2)); }
     .auto-info { flex: 1; min-width: 0; }
     .auto-name { font-size: 0.925rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
     .auto-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -1204,7 +1206,11 @@
         </div>
         <div class="form-group">
           <label class="form-label">Plataforma</label>
-          <select class="input" id="rule-platform"><option value="instagram">📸 Instagram</option><option value="facebook">📘 Facebook</option></select>
+          <select class="input" id="rule-platform">
+            <option value="both">🌐 Ambas (Instagram & Facebook)</option>
+            <option value="instagram">📸 Instagram</option>
+            <option value="facebook">📘 Facebook</option>
+          </select>
         </div>
         <div class="form-group">
           <label class="form-label">Tipo de correspondência</label>
@@ -1674,12 +1680,14 @@ function renderRules() {
   }
   list.innerHTML = filtered.map(rule => {
     const plat = rule.platform || 'instagram';
+    const isBoth = plat === 'both' || plat === 'all';
+    const platIcon = isBoth ? '🌐' : (plat === 'instagram' ? '📸' : '📘');
+    const platCls = isBoth ? 'both' : (plat === 'instagram' ? 'ig' : 'fb');
+    const platLabel = isBoth ? 'Ambas (IG + FB)' : (plat === 'instagram' ? 'Instagram' : 'Facebook');
     const kws = (rule.keywords||[]).slice(0,3).map(k=>`<span class="tag" style="font-size:0.68rem;padding:1px 6px;">${k}</span>`).join('');
     const extra = rule.keywords&&rule.keywords.length>3?`<span class="text-xs text-2">+${rule.keywords.length-3}</span>`:'';
     const statusCls = rule.is_active ? 'active' : 'paused';
     const dotCls = rule.is_active ? 'green' : 'yellow';
-    const pauseIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
-    const playIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
     const accObj = rule.account_id ? accounts.find(a => a.id === rule.account_id) : null;
     const accTag = accObj
       ? `<span class="auto-meta-item" style="color:#a5b4fc;font-weight:600;">🏢 ${accObj.name}</span>`
@@ -1689,11 +1697,11 @@ function renderRules() {
       : '';
 
     return `<div class="automation-card">
-      <div class="auto-icon ${plat}">${plat==='instagram'?'📸':'📘'}</div>
+      <div class="auto-icon ${platCls}">${platIcon}</div>
       <div class="auto-info">
         <div class="auto-name">${rule.name}</div>
         <div class="auto-meta">
-          <span class="platform-badge ${plat==='instagram'?'ig':'fb'}">${plat==='instagram'?'Instagram':'Facebook'}</span>
+          <span class="platform-badge ${platCls}">${platLabel}</span>
           ${accTag}
           ${optinTag}
           <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${kws}${extra}</div>
@@ -1706,6 +1714,9 @@ function renderRules() {
           <span class="toggle-slider"></span>
         </label>
         <span class="status-badge ${statusCls}"><div class="dot ${dotCls}"></div>${rule.is_active?'Ativa':'Pausada'}</span>
+        <button class="btn btn-ghost btn-icon sm" title="Copiar / Duplicar Regra" style="color:#c4b5fd;" onclick="duplicateRule('${rule.id}')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
         <button class="btn btn-ghost btn-icon sm" title="Editar" onclick="editRule('${rule.id}')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         </button>
@@ -1794,6 +1805,18 @@ function editRule(id) {
 
   renderKwTags();
   openModal('new-rule', true);
+}
+
+function duplicateRule(id) {
+  const rule = rules.find(r => r.id === id);
+  if (!rule) return;
+  // Preenche todos os campos com base na regra existente
+  editRule(id);
+  // Remove o ID para que ao salvar seja disparado POST (criação de nova regra)
+  document.getElementById('edit-rule-id').value = '';
+  document.getElementById('modal-rule-title').textContent = 'Copiar / Duplicar Automação';
+  document.getElementById('rule-name').value = `${rule.name} (Cópia)`;
+  toast('Regra copiada para o formulário! Faça os ajustes e clique em Salvar.', 'info');
 }
 
 async function toggleRule(id, currentActive) {

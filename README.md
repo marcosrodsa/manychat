@@ -93,3 +93,4 @@ docker compose up -d
 
 ## 📋 Licença
 MIT
+

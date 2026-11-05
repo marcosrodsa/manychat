@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { config } from '../config/index.js';
-import { Account, CampaignRule, ExecutionLog } from '../types/index.js';
+import { Account, CampaignRule, ExecutionLog, PlatformType } from '../types/index.js';
 
 let supabaseClient: SupabaseClient | null = null;
 
@@ -303,9 +303,9 @@ export class DatabaseService {
     return inMemoryRules;
   }
 
-  static async getActiveRules(platform: 'instagram' | 'facebook', accountId?: string | null): Promise<CampaignRule[]> {
+  static async getActiveRules(platform: PlatformType, accountId?: string | null): Promise<CampaignRule[]> {
     const rules = await this.getRules(accountId);
-    return rules.filter(r => r.is_active && (r.platform === platform || !r.platform));
+    return rules.filter(r => r.is_active && (r.platform === platform || !r.platform || r.platform === 'both' || r.platform === 'all'));
   }
 
   static async createRule(ruleData: Omit<CampaignRule, 'id' | 'created_at' | 'updated_at' | 'account'>): Promise<CampaignRule> {

@@ -1,4 +1,4 @@
-export type PlatformType = 'instagram' | 'facebook';
+export type PlatformType = 'instagram' | 'facebook' | 'both' | 'all';
 
 export type MatchType = 'exact' | 'contains' | 'regex' | 'any';
 
