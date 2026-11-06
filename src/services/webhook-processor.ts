@@ -321,13 +321,16 @@ export class WebhookProcessor {
       dmSuccess = dmRes.success;
       dmError = dmRes.error || null;
 
-      if (publicReplyText) {
+      // No Facebook, a Meta restringe respostas públicas no feed sem App Review (pages_manage_engagement).
+      // Para economizar 50% das chamadas da Meta API e evitar erros nos logs, mantemos a resposta pública
+      // 100% ativa no Instagram e desativamos automaticamente no Facebook (focando na DM privada).
+      if (publicReplyText && event.platform !== 'facebook') {
         const pubRes = await MetaApiService.replyToComment(event.platform, event.commentId, publicReplyText, account);
         publicSuccess = pubRes.success;
       }
     } else {
       console.log(`[Simulação] DM preparada: "${dmText}"`);
-      if (publicReplyText) {
+      if (publicReplyText && event.platform !== 'facebook') {
         console.log(`[Simulação] Resposta pública preparada: "${publicReplyText}"`);
       }
     }
@@ -347,9 +350,11 @@ export class WebhookProcessor {
       comment_text: event.commentText,
       dm_status: isSimulation ? 'simulated' : dmSuccess ? 'sent' : 'failed',
       dm_error_message: dmError,
-      public_reply_status: publicReplyText
-        ? (isSimulation ? 'simulated' : publicSuccess ? 'sent' : 'failed')
-        : 'disabled',
+      public_reply_status: event.platform === 'facebook'
+        ? 'disabled'
+        : (publicReplyText
+            ? (isSimulation ? 'simulated' : publicSuccess ? 'sent' : 'failed')
+            : 'disabled'),
     });
 
     return {
