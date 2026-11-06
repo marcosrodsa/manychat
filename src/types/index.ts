@@ -74,6 +74,37 @@ export interface ExecutionLog {
   created_at: string;
 }
 
+export interface LogQueryOptions {
+  limit?: number;
+  offset?: number;
+  accountId?: string | null;
+  platform?: PlatformType | 'all';
+  status?: string;
+  startDate?: string;
+  endDate?: string;
+  orderDirection?: 'asc' | 'desc';
+  search?: string;
+  step?: 'all' | 'step1' | 'step2';
+}
+
+export interface LogQueryResult {
+  logs: ExecutionLog[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface LogStatsResult {
+  total: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  step1: number;
+  step2: number;
+  conversionRate: number;
+  successRate: number;
+}
+
 export interface ParsedCommentEvent {
   platform: PlatformType;
   postId: string;

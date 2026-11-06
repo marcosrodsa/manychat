@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { config } from '../config/index.js';
-import { Account, CampaignRule, ExecutionLog, PlatformType } from '../types/index.js';
+import { Account, CampaignRule, ExecutionLog, LogQueryOptions, LogQueryResult, LogStatsResult, PlatformType } from '../types/index.js';
 
 let supabaseClient: SupabaseClient | null = null;
 
@@ -501,31 +501,197 @@ export class DatabaseService {
     return memoryLog;
   }
 
-  static async getLogs(limit = 100, accountId?: string): Promise<ExecutionLog[]> {
+  static async getLogs(limitOrOptions: number | LogQueryOptions = 100, accountId?: string): Promise<ExecutionLog[]> {
+    if (typeof limitOrOptions === 'object') {
+      const result = await this.getLogsWithCount(limitOrOptions);
+      return result.logs;
+    }
+
+    const limit = typeof limitOrOptions === 'number' ? limitOrOptions : 100;
+    const result = await this.getLogsWithCount({ limit, accountId });
+    return result.logs;
+  }
+
+  /**
+   * Busca logs com paginação, filtros avançados (data, status, plataforma, busca)
+   * e retorna o total exato de registros no banco.
+   */
+  static async getLogsWithCount(options: LogQueryOptions = {}): Promise<LogQueryResult> {
+    const limit = options.limit !== undefined ? options.limit : 100;
+    const offset = options.offset || 0;
+    const orderAsc = options.orderDirection === 'asc';
+
     if (supabaseClient) {
       try {
-        const { data, error } = await supabaseClient
+        let query = supabaseClient
           .from('execution_logs')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(limit);
+          .select('*', { count: 'exact' });
 
-        if (!error && data) {
-          let list = data as ExecutionLog[];
-          if (accountId) {
-            list = list.filter(l => (l.account_id || null) === accountId);
-          }
-          return list;
+        if (options.accountId) {
+          query = query.eq('account_id', options.accountId);
         }
-      } catch (err) {
-        console.warn('[Supabase] Falha ao consultar execution_logs:', (err as any).message);
+
+        if (options.platform && options.platform !== 'all') {
+          query = query.eq('platform', options.platform);
+        }
+
+        if (options.status && options.status !== 'all') {
+          query = query.eq('dm_status', options.status);
+        }
+
+        if (options.startDate) {
+          query = query.gte('created_at', options.startDate);
+        }
+
+        if (options.endDate) {
+          query = query.lte('created_at', options.endDate);
+        }
+
+        if (options.step === 'step1') {
+          query = query.neq('post_id', 'dm_thread').not('comment_text', 'ilike', '[DM recebida]%');
+        } else if (options.step === 'step2') {
+          query = query.or('post_id.eq.dm_thread,comment_text.ilike.[DM recebida]%');
+        }
+
+        if (options.search) {
+          const s = options.search.replace(/[%_]/g, '').trim();
+          if (s) {
+            query = query.or(`username.ilike.%${s}%,comment_text.ilike.%${s}%,user_id.ilike.%${s}%`);
+          }
+        }
+
+        query = query.order('created_at', { ascending: orderAsc });
+
+        if (limit > 0) {
+          query = query.range(offset, offset + limit - 1);
+        }
+
+        const { data, count, error } = await query;
+        if (!error && data) {
+          return {
+            logs: data as ExecutionLog[],
+            total: count ?? data.length,
+            limit,
+            offset,
+          };
+        }
+        if (error) {
+          console.warn('[Supabase] Falha ao consultar execution_logs:', error.message);
+        }
+      } catch (err: any) {
+        console.warn('[Supabase] Erro em getLogsWithCount:', err.message);
       }
     }
 
-    const logs = accountId
-      ? inMemoryLogs.filter(l => l.account_id === accountId)
-      : inMemoryLogs;
-    return logs.slice(0, limit);
+    // Fallback: em memória
+    let filtered = [...inMemoryLogs];
+    if (options.accountId) filtered = filtered.filter(l => l.account_id === options.accountId);
+    if (options.platform && options.platform !== 'all') filtered = filtered.filter(l => l.platform === options.platform);
+    if (options.status && options.status !== 'all') filtered = filtered.filter(l => l.dm_status === options.status);
+    if (options.startDate) filtered = filtered.filter(l => new Date(l.created_at) >= new Date(options.startDate!));
+    if (options.endDate) filtered = filtered.filter(l => new Date(l.created_at) <= new Date(options.endDate!));
+    if (options.step === 'step1') filtered = filtered.filter(l => l.post_id !== 'dm_thread' && !(l.comment_text || '').startsWith('[DM recebida]'));
+    if (options.step === 'step2') filtered = filtered.filter(l => l.post_id === 'dm_thread' || (l.comment_text || '').startsWith('[DM recebida]'));
+    if (options.search) {
+      const s = options.search.toLowerCase().trim();
+      filtered = filtered.filter(l =>
+        (l.username || '').toLowerCase().includes(s) ||
+        (l.comment_text || '').toLowerCase().includes(s) ||
+        (l.user_id || '').toLowerCase().includes(s)
+      );
+    }
+    filtered.sort((a, b) => {
+      const tA = new Date(a.created_at).getTime();
+      const tB = new Date(b.created_at).getTime();
+      return orderAsc ? tA - tB : tB - tA;
+    });
+
+    const total = filtered.length;
+    const logs = limit > 0 ? filtered.slice(offset, offset + limit) : filtered;
+    return { logs, total, limit, offset };
+  }
+
+  /**
+   * Calcula métricas agregadas reais do banco (Total, DMs entregues, Falhas, Passo 1, Passo 2, Conversão)
+   * sem precisar transferir todos os logs para o frontend.
+   */
+  static async getStats(options: { accountId?: string; startDate?: string; endDate?: string } = {}): Promise<LogStatsResult> {
+    if (supabaseClient) {
+      try {
+        let query = supabaseClient
+          .from('execution_logs')
+          .select('dm_status, post_id, comment_text, created_at');
+
+        if (options.accountId) {
+          query = query.eq('account_id', options.accountId);
+        }
+        if (options.startDate) {
+          query = query.gte('created_at', options.startDate);
+        }
+        if (options.endDate) {
+          query = query.lte('created_at', options.endDate);
+        }
+
+        const { data, error } = await query;
+        if (!error && data) {
+          let sent = 0;
+          let failed = 0;
+          let skipped = 0;
+          let step1 = 0;
+          let step2 = 0;
+
+          for (const item of data) {
+            if (item.dm_status === 'sent') sent++;
+            else if (item.dm_status === 'failed') failed++;
+            else skipped++;
+
+            const isS2 = item.post_id === 'dm_thread' || (item.comment_text || '').startsWith('[DM recebida]');
+            if (isS2) step2++;
+            else step1++;
+          }
+
+          const total = data.length;
+          const conversionRate = step1 > 0 ? Math.round((step2 / step1) * 100) : (step2 > 0 ? 100 : 0);
+          const successRate = total > 0 ? Math.round((sent / total) * 100) : 100;
+
+          return {
+            total,
+            sent,
+            failed,
+            skipped,
+            step1,
+            step2,
+            conversionRate,
+            successRate,
+          };
+        }
+      } catch (err: any) {
+        console.warn('[Supabase] Falha ao calcular stats:', err.message);
+      }
+    }
+
+    // Fallback: em memória
+    let list = [...inMemoryLogs];
+    if (options.accountId) list = list.filter(l => l.account_id === options.accountId);
+    if (options.startDate) list = list.filter(l => new Date(l.created_at) >= new Date(options.startDate!));
+    if (options.endDate) list = list.filter(l => new Date(l.created_at) <= new Date(options.endDate!));
+
+    let sent = 0, failed = 0, skipped = 0, step1 = 0, step2 = 0;
+    for (const item of list) {
+      if (item.dm_status === 'sent') sent++;
+      else if (item.dm_status === 'failed') failed++;
+      else skipped++;
+
+      const isS2 = item.post_id === 'dm_thread' || (item.comment_text || '').startsWith('[DM recebida]');
+      if (isS2) step2++;
+      else step1++;
+    }
+
+    const total = list.length;
+    const conversionRate = step1 > 0 ? Math.round((step2 / step1) * 100) : (step2 > 0 ? 100 : 0);
+    const successRate = total > 0 ? Math.round((sent / total) * 100) : 100;
+
+    return { total, sent, failed, skipped, step1, step2, conversionRate, successRate };
   }
 
   /**

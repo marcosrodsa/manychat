@@ -990,18 +990,94 @@
       </div>
 
       <!-- Filter Controls & View Modes -->
-      <div class="logs-controls-bar" style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
-        <div class="logs-btn-group" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <button class="btn btn-sm btn-primary" id="btn-mode-chrono" onclick="setLogViewMode('chrono')">📋 Lista Cronológica</button>
-          <button class="btn btn-sm btn-outline" id="btn-mode-threads" onclick="setLogViewMode('threads')">🔗 Funil Encadeado por Lead</button>
-          <span style="border-left:1px solid var(--border);height:20px;margin:0 4px;" class="hide-mobile"></span>
-          <button class="btn btn-sm btn-ghost" id="btn-filter-all" onclick="setLogFilter('all')">Todos</button>
-          <button class="btn btn-sm btn-ghost" id="btn-filter-step1" onclick="setLogFilter('step1')">💬 Passo 1</button>
-          <button class="btn btn-sm btn-ghost" id="btn-filter-step2" onclick="setLogFilter('step2')">🎯 Passo 2</button>
+      <div class="card mb-16" style="padding:14px 18px;margin-bottom:16px;">
+        <!-- Linha 1: Modos de Visualização e Passos -->
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.06);">
+          <div class="logs-btn-group" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-primary" id="btn-mode-chrono" onclick="setLogViewMode('chrono')">📋 Lista Cronológica</button>
+            <button class="btn btn-sm btn-outline" id="btn-mode-threads" onclick="setLogViewMode('threads')">🔗 Funil Encadeado por Lead</button>
+            <span style="border-left:1px solid var(--border);height:20px;margin:0 4px;" class="hide-mobile"></span>
+            <button class="btn btn-sm btn-ghost" id="btn-filter-all" onclick="setLogFilter('all')">Todos</button>
+            <button class="btn btn-sm btn-ghost" id="btn-filter-step1" onclick="setLogFilter('step1')">💬 Passo 1</button>
+            <button class="btn btn-sm btn-ghost" id="btn-filter-step2" onclick="setLogFilter('step2')">🎯 Passo 2</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="logs-count-summary" class="pill blue" style="font-size:0.75rem;padding:4px 10px;">Carregando registros...</span>
+            <button class="btn btn-outline btn-sm" title="Exportar CSV" onclick="exportLogsToCSV()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Exportar CSV
+            </button>
+          </div>
         </div>
-        <div class="search-box logs-search-box" style="min-width:240px;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" opacity="0.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="text" id="logs-search" placeholder="Buscar por @usuário..." oninput="renderLogs()">
+
+        <!-- Linha 2: Filtros Avançados (Data, Plataforma, Status, Ordenação, Quantidade, Busca) -->
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <!-- Filtro de Data -->
+          <div class="inline-flex" style="gap:6px;">
+            <label class="text-xs text-2 font-bold" for="filter-date-preset">📅 Período:</label>
+            <select class="input" id="filter-date-preset" onchange="onDatePresetChange(this.value)" style="padding:5px 8px;font-size:0.8rem;height:34px;width:auto;">
+              <option value="all">Todo o Histórico</option>
+              <option value="today">Hoje</option>
+              <option value="yesterday">Ontem</option>
+              <option value="7d">Últimos 7 dias</option>
+              <option value="30d">Últimos 30 dias</option>
+              <option value="custom">Personalizado...</option>
+            </select>
+          </div>
+
+          <!-- Campos de Data Personalizada (inicialmente ocultos) -->
+          <div id="custom-date-inputs" style="display:none;align-items:center;gap:6px;">
+            <input type="date" class="input" id="filter-date-start" style="padding:5px 8px;font-size:0.8rem;height:34px;width:130px;" onchange="applyFilters()">
+            <span class="text-xs text-2">até</span>
+            <input type="date" class="input" id="filter-date-end" style="padding:5px 8px;font-size:0.8rem;height:34px;width:130px;" onchange="applyFilters()">
+          </div>
+
+          <!-- Filtro de Plataforma -->
+          <div class="inline-flex" style="gap:6px;">
+            <label class="text-xs text-2 font-bold" for="filter-platform">Rede:</label>
+            <select class="input" id="filter-platform" onchange="onPlatformChange(this.value)" style="padding:5px 8px;font-size:0.8rem;height:34px;width:auto;">
+              <option value="all">Todas as Redes</option>
+              <option value="instagram">📸 Instagram</option>
+              <option value="facebook">📘 Facebook</option>
+            </select>
+          </div>
+
+          <!-- Filtro de Status -->
+          <div class="inline-flex" style="gap:6px;">
+            <label class="text-xs text-2 font-bold" for="filter-status">Status:</label>
+            <select class="input" id="filter-status" onchange="onStatusChange(this.value)" style="padding:5px 8px;font-size:0.8rem;height:34px;width:auto;">
+              <option value="all">Todos os Status</option>
+              <option value="sent">✓ Enviada</option>
+              <option value="failed">✗ Falha</option>
+              <option value="skipped">⊘ Ignorada</option>
+            </select>
+          </div>
+
+          <!-- Ordenação -->
+          <div class="inline-flex" style="gap:6px;">
+            <label class="text-xs text-2 font-bold">Ordem:</label>
+            <button class="btn btn-outline btn-sm" id="btn-toggle-sort" onclick="toggleSortDirection()" style="height:34px;padding:4px 10px;font-size:0.8rem;" title="Alternar Mais Recentes / Mais Antigos">
+              <span id="sort-direction-label">⬇️ Mais Recentes</span>
+            </button>
+          </div>
+
+          <!-- Limite de Registros -->
+          <div class="inline-flex" style="gap:6px;">
+            <label class="text-xs text-2 font-bold" for="filter-limit">Exibir:</label>
+            <select class="input" id="filter-limit" onchange="onLimitChange(this.value)" style="padding:5px 8px;font-size:0.8rem;height:34px;width:auto;">
+              <option value="50">50 registros</option>
+              <option value="100" selected>100 registros</option>
+              <option value="250">250 registros</option>
+              <option value="500">500 registros</option>
+              <option value="1000">1.000 registros</option>
+            </select>
+          </div>
+
+          <!-- Busca por usuário / texto -->
+          <div class="search-box logs-search-box" style="margin-left:auto;min-width:200px;height:34px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" opacity="0.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="logs-search" placeholder="Buscar @usuário ou comentário..." oninput="debounceApplyFilters()">
+          </div>
         </div>
       </div>
 
@@ -1011,7 +1087,17 @@
           <table>
             <thead>
               <tr>
-                <th>Data/Hora</th><th>Plataforma</th><th>Usuário</th><th>Etapa & Ação</th><th>DM Enviada</th><th>Pública</th><th>Regra</th>
+                <th onclick="toggleSortDirection()" style="cursor:pointer;user-select:none;" title="Clique para alternar mais recentes / mais antigos">
+                  Data/Hora <span id="th-sort-icon">⬇️</span>
+                </th>
+                <th>Plataforma</th>
+                <th onclick="toggleSortUser()" style="cursor:pointer;user-select:none;" title="Clique para ordenar por usuário">
+                  Usuário <span id="th-user-sort-icon">⬍</span>
+                </th>
+                <th>Etapa & Ação</th>
+                <th>DM Enviada</th>
+                <th>Pública</th>
+                <th>Regra</th>
               </tr>
             </thead>
             <tbody id="logs-tbody">
@@ -1837,8 +1923,16 @@ async function deleteRule(id) {
 }
 
 /* LOGS */
-let logViewMode = 'chrono'; // 'chrono' | 'threads'
-let logFilter = 'all';      // 'all' | 'step1' | 'step2'
+let logViewMode = 'chrono';       // 'chrono' | 'threads'
+let logFilterStep = 'all';        // 'all' | 'step1' | 'step2'
+let logFilterPlatform = 'all';    // 'all' | 'instagram' | 'facebook'
+let logFilterStatus = 'all';      // 'all' | 'sent' | 'failed' | 'skipped'
+let logDatePreset = 'all';        // 'all' | 'today' | 'yesterday' | '7d' | '30d' | 'custom'
+let logSortDirection = 'desc';    // 'desc' | 'asc' (created_at)
+let logSortField = 'created_at';  // 'created_at' | 'username' | 'dm_status'
+let logLimit = 100;
+let logTotalCount = 0;
+let filterDebounceTimer = null;
 
 function setLogViewMode(mode) {
   logViewMode = mode;
@@ -1850,59 +1944,221 @@ function setLogViewMode(mode) {
 }
 
 function setLogFilter(f) {
-  logFilter = f;
+  logFilterStep = f;
   ['all', 'step1', 'step2'].forEach(k => {
     const el = document.getElementById('btn-filter-' + k);
     if (el) el.className = k === f ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-ghost';
   });
+  loadLogs();
+}
+
+function onDatePresetChange(val) {
+  logDatePreset = val;
+  const customBox = document.getElementById('custom-date-inputs');
+  if (customBox) {
+    customBox.style.display = val === 'custom' ? 'inline-flex' : 'none';
+  }
+  if (val !== 'custom') {
+    loadLogs();
+  }
+}
+
+function onPlatformChange(val) {
+  logFilterPlatform = val;
+  loadLogs();
+}
+
+function onStatusChange(val) {
+  logFilterStatus = val;
+  loadLogs();
+}
+
+function onLimitChange(val) {
+  logLimit = parseInt(val, 10) || 100;
+  loadLogs();
+}
+
+function toggleSortDirection() {
+  logSortDirection = logSortDirection === 'desc' ? 'asc' : 'desc';
+  logSortField = 'created_at';
+  const label = document.getElementById('sort-direction-label');
+  if (label) {
+    label.textContent = logSortDirection === 'desc' ? '⬇️ Mais Recentes' : '⬆️ Mais Antigos';
+  }
+  const thIcon = document.getElementById('th-sort-icon');
+  if (thIcon) {
+    thIcon.textContent = logSortDirection === 'desc' ? '⬇️' : '⬆️';
+  }
+  loadLogs();
+}
+
+function toggleSortUser() {
+  if (logSortField === 'username') {
+    logSortDirection = logSortDirection === 'asc' ? 'desc' : 'asc';
+  } else {
+    logSortField = 'username';
+    logSortDirection = 'asc';
+  }
+  const thUser = document.getElementById('th-user-sort-icon');
+  if (thUser) {
+    thUser.textContent = logSortDirection === 'asc' ? '⬆️' : '⬇️';
+  }
+  // Ordena os logs atualmente em memória
+  logs.sort((a, b) => {
+    const uA = (a.username || '').toLowerCase();
+    const uB = (b.username || '').toLowerCase();
+    return logSortDirection === 'asc' ? uA.localeCompare(uB) : uB.localeCompare(uA);
+  });
   renderLogs();
 }
 
+function debounceApplyFilters() {
+  clearTimeout(filterDebounceTimer);
+  filterDebounceTimer = setTimeout(() => {
+    loadLogs();
+  }, 350);
+}
+
+function applyFilters() {
+  loadLogs();
+}
+
+function resolveDatePreset(preset) {
+  const now = new Date();
+  if (preset === 'today') {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+    return { start: start.toISOString(), end: now.toISOString() };
+  }
+  if (preset === 'yesterday') {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 0, 0, 0);
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59, 59, 999);
+    return { start: start.toISOString(), end: end.toISOString() };
+  }
+  if (preset === '7d') {
+    const start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    return { start: start.toISOString(), end: now.toISOString() };
+  }
+  if (preset === '30d') {
+    const start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    return { start: start.toISOString(), end: now.toISOString() };
+  }
+  if (preset === 'custom') {
+    const sVal = document.getElementById('filter-date-start')?.value;
+    const eVal = document.getElementById('filter-date-end')?.value;
+    const start = sVal ? new Date(sVal + 'T00:00:00').toISOString() : '';
+    const end = eVal ? new Date(eVal + 'T23:59:59.999').toISOString() : '';
+    return { start, end };
+  }
+  return { start: '', end: '' };
+}
+
+function exportLogsToCSV() {
+  if (!logs || !logs.length) {
+    toast('Nenhum log para exportar no filtro atual.', 'info');
+    return;
+  }
+  const headers = ['ID', 'Data/Hora', 'Plataforma', 'Usuário', 'User ID', 'Comentário / Ação', 'DM Status', 'DM Erro', 'Resposta Pública', 'Regra ID'];
+  const rows = logs.map(l => [
+    l.id,
+    new Date(l.created_at).toLocaleString('pt-BR'),
+    l.platform,
+    l.username,
+    l.user_id,
+    `"${(l.comment_text || '').replace(/"/g, '""')}"`,
+    l.dm_status,
+    `"${(l.dm_error_message || '').replace(/"/g, '""')}"`,
+    l.public_reply_status || '',
+    l.rule_id || '',
+  ]);
+  const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map(r => r.join(';'))].join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `manychat-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast(`Exportados ${logs.length} registros com sucesso!`, 'success');
+}
+
+async function loadFunnelStats() {
+  try {
+    const params = new URLSearchParams();
+    const { start, end } = resolveDatePreset(logDatePreset);
+    if (start) params.set('startDate', start);
+    if (end) params.set('endDate', end);
+
+    const stats = await apiFetch(`/api/logs/stats?${params.toString()}`);
+    if (stats) {
+      const step1El = document.getElementById('funnel-step1-count');
+      if (step1El) step1El.textContent = stats.step1.toLocaleString();
+      const step2El = document.getElementById('funnel-step2-count');
+      if (step2El) step2El.textContent = stats.step2.toLocaleString();
+      const convRateEl = document.getElementById('funnel-conv-rate');
+      if (convRateEl) convRateEl.textContent = `${stats.conversionRate}%`;
+      const sentEl = document.getElementById('funnel-total-sent');
+      if (sentEl) sentEl.textContent = stats.sent.toLocaleString();
+      const failEl = document.getElementById('funnel-fail-info');
+      if (failEl) failEl.textContent = stats.failed > 0 ? `${stats.failed} falha(s) de envio` : `100% sucesso na entrega`;
+    }
+  } catch (err) {
+    console.warn('Erro ao carregar estatísticas do funil:', err);
+  }
+}
+
 async function loadLogs() {
-  try { logs = (await apiFetch('/api/logs')) || []; } catch { logs = []; }
+  const tbody = document.getElementById('logs-tbody');
+  if (tbody) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-2);"><div class="inline-flex" style="gap:8px;"><div style="width:14px;height:14px;border:2px solid var(--primary);border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></div> Carregando registros...</div></td></tr>';
+  }
+
+  const params = new URLSearchParams();
+  params.set('limit', logLimit);
+  params.set('format', 'full');
+  params.set('sort', logSortDirection);
+
+  if (logFilterPlatform !== 'all') params.set('platform', logFilterPlatform);
+  if (logFilterStatus !== 'all') params.set('status', logFilterStatus);
+  if (logFilterStep !== 'all') params.set('step', logFilterStep);
+
+  const search = (document.getElementById('logs-search')?.value || '').trim();
+  if (search) params.set('search', search);
+
+  const { start, end } = resolveDatePreset(logDatePreset);
+  if (start) params.set('startDate', start);
+  if (end) params.set('endDate', end);
+
+  try {
+    const res = await apiFetch(`/api/logs?${params.toString()}`);
+    if (res && res.logs) {
+      logs = res.logs;
+      logTotalCount = res.total;
+    } else if (Array.isArray(res)) {
+      logs = res;
+      logTotalCount = res.length;
+    } else {
+      logs = [];
+      logTotalCount = 0;
+    }
+  } catch (err) {
+    console.warn('Erro ao carregar logs:', err);
+    logs = [];
+    logTotalCount = 0;
+  }
+
+  const summaryEl = document.getElementById('logs-count-summary');
+  if (summaryEl) {
+    summaryEl.textContent = `Exibindo ${logs.length} de ${logTotalCount.toLocaleString()} registros`;
+  }
+
+  await loadFunnelStats();
   renderLogs();
 }
 
 function renderLogs() {
   const isStep2 = l => l.post_id === 'dm_thread' || (l.comment_text || '').startsWith('[DM recebida]');
-
-  let step1Count = 0, step2Count = 0, totalSent = 0, totalFail = 0, totalSkip = 0;
-  logs.forEach(l => {
-    if (isStep2(l)) step2Count++;
-    else step1Count++;
-
-    if (l.dm_status === 'sent') totalSent++;
-    else if (l.dm_status === 'failed') totalFail++;
-    else totalSkip++;
-  });
-
-  const step1El = document.getElementById('funnel-step1-count');
-  if (step1El) step1El.textContent = step1Count;
-  const step2El = document.getElementById('funnel-step2-count');
-  if (step2El) step2El.textContent = step2Count;
-  const convRateEl = document.getElementById('funnel-conv-rate');
-  if (convRateEl) {
-    const rate = step1Count > 0 ? Math.round((step2Count / step1Count) * 100) : (step2Count > 0 ? 100 : 0);
-    convRateEl.textContent = `${rate}%`;
-  }
-  const sentEl = document.getElementById('funnel-total-sent');
-  if (sentEl) sentEl.textContent = totalSent;
-  const failEl = document.getElementById('funnel-fail-info');
-  if (failEl) failEl.textContent = totalFail > 0 ? `${totalFail} falha(s) de envio` : `100% sucesso na entrega`;
-
-  // Filtro de busca textual
-  const search = (document.getElementById('logs-search')?.value || '').toLowerCase().trim();
-
-  const filteredLogs = logs.filter(l => {
-    const s2 = isStep2(l);
-    if (logFilter === 'step1' && s2) return false;
-    if (logFilter === 'step2' && !s2) return false;
-    if (!search) return true;
-    const user = (l.username || '').toLowerCase();
-    const comment = (l.comment_text || '').toLowerCase();
-    const userId = (l.user_id || '').toLowerCase();
-    return user.includes(search) || comment.includes(search) || userId.includes(search);
-  });
 
   const dmBadge = (s, err, isOptin) => {
     if (s === 'sent') {
@@ -1923,10 +2179,10 @@ function renderLogs() {
   // 1. RENDER MODO CRONOLÓGICO (TABELA)
   const tbody = document.getElementById('logs-tbody');
   if (tbody) {
-    if (!filteredLogs.length) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-2);">${search ? 'Nenhum log encontrado para a busca' : 'Nenhum log registrado ainda'}</td></tr>`;
+    if (!logs.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-2);">Nenhum log encontrado para os filtros selecionados</td></tr>`;
     } else {
-      tbody.innerHTML = filteredLogs.slice(0, 150).map(log => {
+      tbody.innerHTML = logs.map(log => {
         const date = new Date(log.created_at);
         const plat = log.platform || 'instagram';
         const s2 = isStep2(log);
@@ -1947,7 +2203,7 @@ function renderLogs() {
           <td class="text-xs text-2 font-mono" style="white-space:nowrap;">${isNaN(date) ? '—' : date.toLocaleString('pt-BR')}</td>
           <td><span class="platform-badge ${plat === 'instagram' ? 'ig' : 'fb'}">${plat === 'instagram' ? '📸 IG' : '📘 FB'}</span></td>
           <td class="font-bold text-sm" style="white-space:nowrap;">
-            <a href="https://instagram.com/${cleanUser}" target="_blank" rel="noopener" style="color:#f9a8d4;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+            <a href="https://${plat === 'facebook' ? 'facebook.com' : 'instagram.com'}/${cleanUser}" target="_blank" rel="noopener" style="color:#f9a8d4;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
               <span>@${cleanUser}</span>
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" opacity="0.6"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
             </a>
@@ -1983,13 +2239,7 @@ function renderLogs() {
       groups[userKey].events.push(l);
     });
 
-    const userKeys = Object.keys(groups).filter(u => {
-      if (!search) return true;
-      const group = groups[u];
-      return u.toLowerCase().includes(search) ||
-        group.events.some(e => (e.comment_text || '').toLowerCase().includes(search));
-    });
-
+    const userKeys = Object.keys(groups);
     userKeys.sort((a, b) => {
       const tA = new Date(groups[a].events[0]?.created_at).getTime() || 0;
       const tB = new Date(groups[b].events[0]?.created_at).getTime() || 0;
@@ -2072,7 +2322,7 @@ function renderLogs() {
             <div class="lead-user-info">
               <div class="lead-avatar-circle">@</div>
               <div>
-                <a href="https://instagram.com/${group.user}" target="_blank" rel="noopener" style="font-size:1rem;font-weight:700;color:var(--text);text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+                <a href="https://${group.platform === 'facebook' ? 'facebook.com' : 'instagram.com'}/${group.user}" target="_blank" rel="noopener" style="font-size:1rem;font-weight:700;color:var(--text);text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
                   @${group.user}
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" opacity="0.6"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                 </a>
@@ -2094,36 +2344,52 @@ function renderLogs() {
 
 /* DASHBOARD */
 async function loadDashboard() {
-  await loadRules(); await loadLogs();
-  const total = logs.length;
-  const sent = logs.filter(l=>l.dm_status==='sent').length;
-  document.getElementById('stat-total').textContent = total.toLocaleString();
-  document.getElementById('stat-sent').textContent = sent.toLocaleString();
-  document.getElementById('stat-rate').textContent = total ? `${Math.round(sent/total*100)}%` : '—';
-  const actEl = document.getElementById('dashboard-activity');
-  const recent = logs.slice(0,5);
-  if(!recent.length) { actEl.innerHTML='<div class="empty-state" style="padding:24px 0"><div class="empty-state-icon">📭</div><p>Nenhum evento ainda</p></div>'; return; }
-  const isStep2 = l => l.post_id === 'dm_thread' || (l.comment_text || '').startsWith('[DM recebida]');
-  actEl.innerHTML = recent.map((log,i) => {
-    const color = log.dm_status==='sent'?'var(--success)':log.dm_status==='failed'?'var(--danger)':'var(--warning)';
-    const date = new Date(log.created_at);
-    const ts = isNaN(date)?'':date.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-    const s2 = isStep2(log);
-    const cleanUser = log.username && log.username !== 'direct_user' ? log.username : (log.user_id || 'usuário');
-    const title = s2
-      ? `@${cleanUser} clicou em [ EU QUERO ] (Passo 2)`
-      : `@${cleanUser} comentou "${(log.comment_text||'').substring(0,40)}"`;
-    const sub = s2
-      ? `Link do livro entregue · ${ts}`
-      : `DM 1 enviada · ${ts}`;
-    return `<div class="activity-item">
-      <div style="padding-top:6px;flex-shrink:0;"><div style="width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;"></div></div>
-      <div class="activity-content">
-        <div class="activity-title">${title}</div>
-        <div class="activity-sub">${sub}</div>
-      </div>
-    </div>`;
-  }).join('');
+  await loadRules();
+  
+  // 1. Carrega métricas REAIS e CUMULATIVAS do banco de dados (não truncadas em 50)
+  try {
+    const stats = await apiFetch('/api/logs/stats');
+    if (stats) {
+      document.getElementById('stat-total').textContent = stats.total.toLocaleString();
+      document.getElementById('stat-sent').textContent = stats.sent.toLocaleString();
+      document.getElementById('stat-rate').textContent = `${stats.successRate}%`;
+    }
+  } catch (err) {
+    console.warn('Erro ao carregar stats do dashboard:', err);
+  }
+
+  // 2. Carrega as 5 atividades mais recentes
+  try {
+    const recent = await apiFetch('/api/logs?limit=5&sort=desc');
+    const actEl = document.getElementById('dashboard-activity');
+    if (!recent || !recent.length) {
+      actEl.innerHTML = '<div class="empty-state" style="padding:24px 0"><div class="empty-state-icon">📭</div><p>Nenhum evento ainda</p></div>';
+      return;
+    }
+    const isStep2 = l => l.post_id === 'dm_thread' || (l.comment_text || '').startsWith('[DM recebida]');
+    actEl.innerHTML = recent.map((log) => {
+      const color = log.dm_status === 'sent' ? 'var(--success)' : log.dm_status === 'failed' ? 'var(--danger)' : 'var(--warning)';
+      const date = new Date(log.created_at);
+      const ts = isNaN(date) ? '' : date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const s2 = isStep2(log);
+      const cleanUser = log.username && log.username !== 'direct_user' ? log.username : (log.user_id || 'usuário');
+      const title = s2
+        ? `@${cleanUser} clicou em [ EU QUERO ] (Passo 2)`
+        : `@${cleanUser} comentou "${(log.comment_text || '').substring(0, 40)}"`;
+      const sub = s2
+        ? `Link do livro entregue · ${ts}`
+        : `DM 1 enviada · ${ts}`;
+      return `<div class="activity-item">
+        <div style="padding-top:6px;flex-shrink:0;"><div style="width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;"></div></div>
+        <div class="activity-content">
+          <div class="activity-title">${title}</div>
+          <div class="activity-sub">${sub}</div>
+        </div>
+      </div>`;
+    }).join('');
+  } catch (err) {
+    console.warn('Erro ao carregar atividades do dashboard:', err);
+  }
 }
 
 /* SIMULATOR */
