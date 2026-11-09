@@ -72,7 +72,7 @@ function normalizeAccount(row: any): Account {
   const name = row.name || (row.username ? `@${row.username}` : 'Conta sem nome');
   const token = row.page_access_token || row.access_token || '';
   const igId = row.instagram_account_id || row.ig_user_id || null;
-  const pageId = row.page_id || null;
+  const pageId = row.page_id || config.meta.pageId || null;
   const isActive = row.is_active !== undefined
     ? Boolean(row.is_active)
     : (row.active !== undefined ? Boolean(row.active) : true);
@@ -145,6 +145,9 @@ export class DatabaseService {
     const found = all.find(
       a => (a.page_id === pageId || a.instagram_account_id === pageId || a.id === pageId) && a.is_active
     );
+    if (!found && all.length === 1 && all[0].is_active) {
+      return all[0];
+    }
     return found || null;
   }
 
