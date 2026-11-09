@@ -13,8 +13,8 @@ function resolveCredentials(platform: PlatformType, account?: Account | null) {
     return {
       token: account.page_access_token,
       accountId: platform === 'instagram'
-        ? (account.instagram_account_id || account.page_id || '')
-        : (account.page_id || ''),
+        ? (account.instagram_account_id || account.page_id || config.meta.instagramAccountId || config.meta.pageId || '')
+        : (account.page_id || config.meta.pageId || ''),
     };
   }
   // Fallback: credenciais globais do .env

@@ -23,11 +23,21 @@ export class RuleEngine {
       return false;
     }
 
-    // Filtro de Post específico (se post_id estiver preenchido)
+    // Filtro de Post específico (se post_id estiver preenchido, suporta múltiplos IDs separados por vírgula ou espaço)
     if (rule.post_id && rule.post_id.trim() !== '') {
-      const cleanRulePostId = rule.post_id.trim();
+      const targetPostIds = rule.post_id
+        .split(/[,;\s]+/)
+        .map(id => id.trim())
+        .filter(Boolean);
+
       const cleanEventPostId = event.postId.trim();
-      if (cleanRulePostId !== cleanEventPostId) {
+      const isMatchedPost = targetPostIds.some(targetId =>
+        targetId === cleanEventPostId ||
+        cleanEventPostId.includes(targetId) ||
+        targetId.includes(cleanEventPostId)
+      );
+
+      if (!isMatchedPost) {
         return false;
       }
     }
