@@ -55,8 +55,13 @@ export class MetaApiService {
       ? (buttonOption[0] || '').trim().slice(0, 20)
       : (buttonOption || '').trim().slice(0, 20);
 
-    const primaryEndpoint = accountId || 'me';
-    const endpoints = [`${GRAPH_BASE}/${primaryEndpoint}/messages`, `${GRAPH_BASE}/me/messages`];
+    // Para Private Replies (comentário -> DM), a Meta prioriza o envio via Page Access Token para /me/messages ou /{page_id}/messages
+    const pageId = account?.page_id || config.meta.pageId;
+    const endpoints = Array.from(new Set([
+      `${GRAPH_BASE}/me/messages`,
+      pageId ? `${GRAPH_BASE}/${pageId}/messages` : null,
+      accountId ? `${GRAPH_BASE}/${accountId}/messages` : null,
+    ].filter(Boolean) as string[]));
 
     if (cleanTitle) {
       // 1. Prioriza o Button Template nativo da Meta (estilo ManyChat: botão fixo dentro do balão de mensagem)
@@ -84,13 +89,18 @@ export class MetaApiService {
         try {
           const res = await axios.post(url, buttonPayload, {
             headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            timeout: 10000,
+            timeout: 20000,
           });
           const msgId = res.data.message_id || res.data.recipient_id;
           console.log(`[Meta API] DM com Button Template [ ${cleanTitle} ] enviada com sucesso! ID: ${msgId}`);
           return { success: true, messageId: msgId };
         } catch (err: any) {
-          console.warn(`[Meta API] Button Template em ${url} falhou:`, err.response?.data?.error?.message || err.message);
+          const errMsg = err.response?.data?.error?.message || err.message;
+          console.warn(`[Meta API] Button Template em ${url} falhou:`, errMsg);
+          if (/já tem uma resposta|already has a reply|already been replied/i.test(errMsg)) {
+            console.log(`[Meta API] Comentário ${commentId} já tem resposta na Meta. Marcando como sucesso.`);
+            return { success: true, messageId: `already_replied_${Date.now()}` };
+          }
         }
       }
 
@@ -113,13 +123,18 @@ export class MetaApiService {
         try {
           const res = await axios.post(url, qrPayload, {
             headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            timeout: 10000,
+            timeout: 20000,
           });
           const msgId = res.data.message_id || res.data.recipient_id;
           console.log(`[Meta API] DM com Quick Reply [ ${cleanTitle} ] enviada como fallback! ID: ${msgId}`);
           return { success: true, messageId: msgId };
         } catch (err: any) {
-          console.warn(`[Meta API] Quick Reply em ${url} falhou:`, err.response?.data?.error?.message || err.message);
+          const errMsg = err.response?.data?.error?.message || err.message;
+          console.warn(`[Meta API] Quick Reply em ${url} falhou:`, errMsg);
+          if (/já tem uma resposta|already has a reply|already been replied/i.test(errMsg)) {
+            console.log(`[Meta API] Comentário ${commentId} já tem resposta na Meta. Marcando como sucesso.`);
+            return { success: true, messageId: `already_replied_${Date.now()}` };
+          }
         }
       }
     }
@@ -135,7 +150,7 @@ export class MetaApiService {
       try {
         const res = await axios.post(url, textPayload, {
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-          timeout: 10000,
+          timeout: 20000,
         });
         const msgId = res.data.message_id || res.data.recipient_id;
         console.log(`[Meta API] DM de texto enviada! ID: ${msgId}`);
@@ -143,6 +158,10 @@ export class MetaApiService {
       } catch (err: any) {
         lastError = err.response?.data?.error?.message || err.message;
         console.warn(`[Meta API] DM de texto em ${url} falhou:`, lastError);
+        if (/já tem uma resposta|already has a reply|already been replied/i.test(lastError)) {
+          console.log(`[Meta API] Comentário ${commentId} já tem resposta na Meta. Marcando como sucesso.`);
+          return { success: true, messageId: `already_replied_${Date.now()}` };
+        }
       }
     }
 
