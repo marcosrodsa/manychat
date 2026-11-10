@@ -975,7 +975,7 @@
         <div class="stat-card" style="padding:14px 18px;border-left:3px solid #10b981;">
           <div class="stat-label">🎯 Cliques no Botão (Passo 2)</div>
           <div class="stat-value" id="funnel-step2-count" style="font-size:1.45rem;color:#34d399;">—</div>
-          <div class="stat-footer text-xs">Opt-ins confirmados [EU QUERO]</div>
+          <div class="stat-footer text-xs">Cliques no Botão / Opt-ins</div>
         </div>
         <div class="stat-card" style="padding:14px 18px;border-left:3px solid #f59e0b;">
           <div class="stat-label">📈 Conversão do Funil</div>
@@ -2159,6 +2159,10 @@ async function loadLogs() {
 
 function renderLogs() {
   const isStep2 = l => l.post_id === 'dm_thread' || (l.comment_text || '').startsWith('[DM recebida]');
+  const getStep2BtnText = l => {
+    const raw = (l.comment_text || '').replace(/^\[DM recebida\]\s*/i, '').trim();
+    return raw || 'Opt-in';
+  };
 
   const dmBadge = (s, err, isOptin) => {
     if (s === 'sent') {
@@ -2194,7 +2198,7 @@ function renderLogs() {
 
         const actionText = s2
           ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-               <span style="font-weight:700;color:#34d399;">➜ Clicou em [ EU QUERO ]</span>
+               <span style="font-weight:700;color:#34d399;">➜ Clicou em [ ${getStep2BtnText(log)} ]</span>
                <span class="text-xs text-2">(Disparou link de checkout)</span>
              </div>`
           : `<span class="text-sm font-semibold" title="${(log.comment_text || '').replace(/"/g, '&quot;')}">"${log.comment_text || ''}"</span>`;
@@ -2260,7 +2264,7 @@ function renderLogs() {
 
       let statusBadge = '<span class="pill green" style="background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(16,185,129,0.35);">🎉 Funil Completo (Link Entregue)</span>';
       if (hasStep1 && !hasStep2) {
-        statusBadge = '<span class="pill yellow" style="background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.3);">⏳ Aguardando clique [EU QUERO]</span>';
+        statusBadge = '<span class="pill yellow" style="background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.3);">⏳ Aguardando clique no botão</span>';
       } else if (!hasStep1 && hasStep2) {
         statusBadge = '<span class="pill blue" style="background:rgba(56,189,248,0.15);color:#38bdf8;border:1px solid rgba(56,189,248,0.3);">🎯 Opt-in Direto</span>';
       }
@@ -2291,7 +2295,7 @@ function renderLogs() {
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div style="display:flex;align-items:center;gap:6px;">
                   <span class="badge-step2">🎯 Passo 2</span>
-                  <strong style="color:#34d399;font-size:0.875rem;">Clicou no Botão [ EU QUERO ]</strong>
+                  <strong style="color:#34d399;font-size:0.875rem;">Clicou no Botão [ ${getStep2BtnText(evt)} ]</strong>
                 </div>
                 <span class="text-xs text-2 font-mono">${timeStr}</span>
               </div>
@@ -2310,7 +2314,7 @@ function renderLogs() {
                 <span class="text-xs text-2 font-mono">${timeStr}</span>
               </div>
               <div class="text-xs text-2" style="margin-top:2px;">
-                ✉️ DM 1 com botão [ EU QUERO ] enviada · ${evt.public_reply_status === 'sent' ? '✓ Comentário respondido publicamente' : 'Sem resposta pública'}
+                ✉️ DM 1 com botão interativo enviada · ${evt.public_reply_status === 'sent' ? '✓ Comentário respondido publicamente' : 'Sem resposta pública'}
               </div>
             </div>`;
         }
@@ -2374,7 +2378,7 @@ async function loadDashboard() {
       const s2 = isStep2(log);
       const cleanUser = log.username && log.username !== 'direct_user' ? log.username : (log.user_id || 'usuário');
       const title = s2
-        ? `@${cleanUser} clicou em [ EU QUERO ] (Passo 2)`
+        ? `@${cleanUser} clicou em [ ${getStep2BtnText(log)} ] (Passo 2)`
         : `@${cleanUser} comentou "${(log.comment_text || '').substring(0, 40)}"`;
       const sub = s2
         ? `Link do livro entregue · ${ts}`
